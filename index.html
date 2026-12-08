@@ -1106,6 +1106,11 @@ select.f:focus,input.f:focus{outline:3px solid #ffeb0f;outline-offset:1px;border
 .rrb{display:grid;grid-template-columns:130px 1fr 32px 44px;gap:10px;align-items:center;font-size:14.5px}
 .rrb span{font-weight:700} .rrb small{color:#6b6b73}
 .rrb-bar{height:12px;background:#efeff2;border-radius:99px;overflow:hidden} .rrb-bar i{display:block;height:100%;background:#761aac;border-radius:99px}
+.cert-mail{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#f3e8fb;border-radius:14px;padding:10px 14px;margin:-4px 0 14px;font-size:15px}
+.cm-ic{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;color:#fff;font-weight:900;font-size:13px} .cm-ic.ok{background:#2e9e3a} .cm-ic.no{background:#d62839}
+.cm-spin{width:16px;height:16px;border:3px solid #761aac;border-right-color:transparent;border-radius:50%;animation:cmspin .8s linear infinite}
+@keyframes cmspin{to{transform:rotate(360deg)}}
+@media print{.cert-mail{display:none!important}}
 </style>
 </head>
 <body>
@@ -1161,7 +1166,7 @@ const Cloud = (() => {
   const sb = on ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true}}) : null;
   let user = null, pushT = null, pending = null, recovery = false;
   const progKey = e => 'dbs-quest-progress-v2:' + e;
-  const toUser = p => p && ({id:p.id, email:p.email, name:p.name, org:p.org, org_id:p.org_id||null, status:p.status||'approved', is_admin:!!p.is_admin, created:p.created_at,
+  const toUser = p => p && ({id:p.id, email:p.email, name:p.name, org:p.org, org_id:p.org_id||null, status:p.status||'approved', is_admin:!!p.is_admin, created:p.created_at, certEmailed:p.certificate_emailed_at||null,
     rejectionRate: p.rejection_rate_band||p.rejection_rate_exact!=null ? {band:p.rejection_rate_band, exact:p.rejection_rate_exact, at:p.rejection_rate_at} : null});
   const nice = m => /invalid login/i.test(m) ? 'Incorrect email or password. Please try again.' : /already registered|already been registered/i.test(m) ? 'An account with this email already exists. Please sign in.' : /rate limit/i.test(m) ? 'Too many attempts — please wait a minute and try again.' : m;
   const dbErr = e => new Error(/does not exist|could not find the function|schema cache/i.test(e.message||'') ? 'The database is missing an update. In Supabase → SQL Editor, run supabase/003_admin_security.sql, then try again.' : (e.message||String(e)));
@@ -1205,6 +1210,13 @@ const Cloud = (() => {
       if(error){ console.warn('progress sync failed', error); pending = pending || st; } },
     async logAttempt(a){ if(!user) return; const { error } = await sb.from('attempts').insert({ user_id:user.id, level:a.level, played_at:a.at, seconds:a.seconds, mcq:a.mcq, game:a.game, overall:a.overall, passed:a.passed, lives:a.lives, answers:a.answers, game_detail:a.gameDetail||null }); if(error) console.warn('attempt log failed', error); },
     async refresh(){ return loadProfile(); },
+    async emailCertificate(pdf){ await this.flush();
+      const { data, error } = await sb.functions.invoke('send-certificate', { body:{ pdf } });
+      if(error){ let msg = error.message || 'Could not reach the email service.';
+        try{ const j = await error.context.json(); if(j && j.error) msg = j.error; }catch(e){}
+        if(/failed to send a request|not found|404/i.test(msg)) msg = 'Certificate email isn’t switched on yet — your administrator needs to finish the email set-up.';
+        throw new Error(msg); }
+      return data; },
     async orgNames(){ const { data, error } = await sb.from('organisations').select('id,name').order('name'); if(error) throw error; return data||[]; },
     async orgsFull(){ const { data, error } = await sb.from('organisations').select('id,name,logo,created_at').order('name'); if(error) throw error; return data||[]; },
     async addOrg(name){ const { data, error } = await sb.from('organisations').insert({ name }).select('id,name,logo').single(); if(error) throw new Error(/duplicate/i.test(error.message)?'An organisation with that name already exists.':dbErr(error).message); return data; },
@@ -1865,7 +1877,7 @@ function finishLevel(){
   const prev = state.levels[id] || {best:0, attempts:0, passed:false};
   const earned = passed ? run.lives : 0;
   if(!preview){ state.levels[id] = {best:Math.max(prev.best, passed?overall:prev.best), bestStars:Math.max(prev.bestStars||0, earned), attempts:prev.attempts+1, passed:prev.passed||passed, lastPlayed:new Date().toISOString(), lastScore:overall};
-  if(passed && LEVELS.every(l=>state.levels[l.id]?.passed) && !state.certificate) state.certificate = {issued:new Date().toISOString(), id:'DBSQ-'+Math.random().toString(36).slice(2,8).toUpperCase()};
+  if(passed && LEVELS.every(l=>state.levels[l.id]?.passed) && !state.certificate){ state.certificate = {issued:new Date().toISOString(), id:'DBSQ-'+Math.random().toString(36).slice(2,8).toUpperCase()}; setTimeout(()=>sendCertEmail(false), 1500); }
   state.attempts.push({level:id, at:new Date().toISOString(), seconds:Math.round((Date.now()-run.started)/1000), mcq, game, overall, passed, lives:run.lives, answers:run.answers, gameDetail:run.games});
   if(Cloud.on) Cloud.logAttempt(state.attempts.at(-1));
   Store.save(state); }
@@ -2692,14 +2704,45 @@ function certHTML(preview){
     <div class="c-abs c-foot">Revvity Proprietary Information</div>
   </div></div>`;
 }
+/* ---------- Certificate by email (PDF made in the browser, sent by the send-certificate function) ---------- */
+const PDF_LIBS = ['https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js','https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js'];
+const certMail = { sending:false, tried:false, error:'' };
+function loadScript(src){ return new Promise((res,rej)=>{ if(document.querySelector(`script[data-src="${src}"]`)) return res(); const sc=document.createElement('script'); sc.src=src; sc.dataset.src=src; sc.onload=res; sc.onerror=()=>rej(new Error('Couldn’t load the PDF maker — check your internet connection.')); document.head.appendChild(sc); }); }
+async function certificatePDF(){
+  for(const src of PDF_LIBS) await loadScript(src);
+  const host=document.createElement('div'); host.setAttribute('aria-hidden','true'); host.style.cssText='position:fixed;left:-12000px;top:0;width:794px;pointer-events:none';
+  host.innerHTML=certHTML(false); const sheet=host.querySelector('.cert-sheet'); sheet.removeAttribute('id'); sheet.style.width='794px'; document.body.appendChild(host);
+  try{ if(document.fonts && document.fonts.ready) await document.fonts.ready; await new Promise(r=>setTimeout(r,150));
+    const img=await window.htmlToImage.toJpeg(host.querySelector('.cert'),{quality:.9,pixelRatio:2,backgroundColor:'#ffffff'});
+    const pdf=new window.jspdf.jsPDF({orientation:'portrait',unit:'mm',format:'a4',compress:true}); pdf.addImage(img,'JPEG',0,0,210,297);
+    return pdf.output('datauristring').split(',')[1]; }
+  finally{ host.remove(); }
+}
+function certMailHTML(){
+  const em = esc((Cloud.user && Cloud.user.email) || (state.player && state.player.email) || 'your email');
+  if(certMail.sending) return `<span class="cm-spin"></span> Emailing a PDF copy of your certificate to <b>${em}</b>…`;
+  if(certMail.error) return `<span class="cm-ic no">!</span> Couldn’t email your certificate: ${esc(certMail.error)} <button class="link" id="certRe">Try again</button>`;
+  if(state.certificate && state.certificate.emailedAt) return `<span class="cm-ic ok">✓</span> A PDF copy was emailed to <b>${em}</b> on ${new Date(state.certificate.emailedAt).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}. <button class="link" id="certRe">Email it again</button>`;
+  return `📧 <button class="link" id="certRe">Email me a PDF copy</button>`;
+}
+function bindCertMail(){ const box=document.getElementById('certMail'); if(!box) return; box.innerHTML=certMailHTML(); const b=document.getElementById('certRe'); if(b) b.onclick=()=>sendCertEmail(true); }
+async function sendCertEmail(manual){
+  if(!Cloud.on || !Cloud.user || !state.certificate || certMail.sending) return;
+  certMail.sending=true; certMail.tried=true; certMail.error=''; bindCertMail();
+  try{ const pdf=await certificatePDF(); await Cloud.emailCertificate(pdf); state.certificate.emailedAt=new Date().toISOString(); Store.save(state); }
+  catch(e){ certMail.error = e.message || String(e); console.warn('certificate email', e); }
+  finally{ certMail.sending=false; bindCertMail(); }
+}
 function showCertificate(preview=false){
   const ok = preview || LEVELS.every(l=>state.levels[l.id]?.passed);
   if(!ok) return showMap();
   if(!preview && !state.certificate){ state.certificate={issued:new Date().toISOString(), id:'DBSQ-'+Math.random().toString(36).slice(2,8).toUpperCase()}; Store.save(state); }
   $app.innerHTML = header() + `<div class="card cert-wrap"><div class="cert-actions"><div><span class="tag">${preview?'Preview':'Your reward'}</span><h2>DBS Hero Certificate</h2></div>
     <div class="row"><button class="btn ghost" id="cb">${preview?'Back to admin':'Back to levels'}</button><button class="btn coral" id="cp">🖨 Print / save PDF</button></div></div>
+    ${!preview && Cloud.on ? `<div class="cert-mail" id="certMail" role="status">${certMailHTML()}</div>` : ''}
     <div class="cert-scale">${certHTML(preview)}</div></div>`;
   document.getElementById('cb').onclick = preview ? showAdmin : showMap;
+  if(!preview && Cloud.on){ bindCertMail(); if(!state.certificate.emailedAt && !certMail.sending && !certMail.tried) sendCertEmail(false); }
   document.getElementById('cp').onclick = () => { document.body.classList.add('print-cert'); window.print(); setTimeout(()=>document.body.classList.remove('print-cert'),500); };
   addEventListener('afterprint',()=>document.body.classList.remove('print-cert'),{once:true});
   if(!preview) setTimeout(confetti, 300);
@@ -3134,7 +3177,7 @@ function renderAdminProgress(P, D){
     return s.passed ? `<td class="lv ok" title="Cleared · best ${s.best}% · ${s.attempts} attempt${s.attempts>1?'s':''}">✓<small>${'★'.repeat(s.bestStars||0)}</small></td>`
                     : `<td class="lv try" title="Not cleared yet · last score ${s.lastScore}% · ${s.attempts} attempt${s.attempts>1?'s':''}">${s.attempts}×<small>${s.lastScore}%</small></td>`; };
   const detail = u => `<tr class="pdet"><td colspan="${7+NL}"><div class="pdet-in">
-      <div class="pdet-meta"><span><b>Email ID</b>${esc(u.email)}</span><span><b>Registered</b>${fmtD(u.created)}</span><span><b>Rejection rate (at sign-up)</b>${rrLabel(u.rejectionRate)}</span>${u.certId?`<span><b>Certificate</b>${esc(u.certId)}</span>`:''}</div>
+      <div class="pdet-meta"><span><b>Email ID</b>${esc(u.email)}</span><span><b>Registered</b>${fmtD(u.created)}</span><span><b>Rejection rate (at sign-up)</b>${rrLabel(u.rejectionRate)}</span>${u.certId?`<span><b>Certificate</b>${esc(u.certId)}</span><span><b>Certificate emailed</b>${u.certEmailed||(u.st.certificate&&u.st.certificate.emailedAt)?fmtD(u.certEmailed||u.st.certificate.emailedAt):'Not yet'}</span>`:''}</div>
       ${u.att.length ? `<table class="rt sm"><thead><tr><th>Date</th><th>Level</th><th>Questions</th><th>Challenge</th><th>Overall</th><th>Result</th><th>Time</th></tr></thead><tbody>${u.att.map(a=>`<tr><td>${new Date(a.played_at).toLocaleString()}</td><td>${a.level}</td><td>${a.mcq}%</td><td>${LEVELS[a.level-1]&&gameOf(LEVELS[a.level-1])?a.game+'%':'—'}</td><td><b>${a.overall}%</b></td><td>${a.passed?'<span class="pill ok">Cleared</span>':'<span class="pill no">Not yet</span>'}</td><td>${Math.floor((a.seconds||0)/60)}m ${(a.seconds||0)%60}s</td></tr>`).join('')}</tbody></table>` : '<p class="sub">No attempts yet.</p>'}
     </div></td></tr>`;
   const filt = () => { const q=document.getElementById('pq').value.trim().toLowerCase(), o=document.getElementById('po').value, st=document.getElementById('ps').value;
@@ -3149,10 +3192,10 @@ function renderAdminProgress(P, D){
   ['pq','po','ps'].forEach(id=>document.getElementById(id).oninput=draw);
   P.querySelectorAll('.tile').forEach(t=>t.onclick=()=>{ document.getElementById('ps').value=t.dataset.f; draw(); });
   document.getElementById('pcsv').onclick = () => {
-    const rows=[['Name','Email ID','Organisation','Status','Registered','Rejection rate (at sign-up)',...LEVELS.map(l=>`Level ${l.id}`),'Levels cleared','Completed the game','Completed on','Certificate ID','Last active']];
+    const rows=[['Name','Email ID','Organisation','Status','Registered','Rejection rate (at sign-up)',...LEVELS.map(l=>`Level ${l.id}`),'Levels cleared','Completed the game','Completed on','Certificate ID','Certificate emailed','Last active']];
     filt().forEach(u=>rows.push([u.name,u.email,u.orgLabel||u.org||'',PHASE[u.phase][1].replace('🏅 ',''),fmtD(u.created),rrLabel(u.rejectionRate).replace(/<[^>]+>/g,''),
       ...LEVELS.map(l=>{ const s=u.st.levels&&u.st.levels[l.id]; return !s||!s.attempts?'Not played':s.passed?`Cleared (${s.bestStars||0} stars, best ${s.best}%)`:`Not yet (${s.attempts} tries, last ${s.lastScore}%)`; }),
-      `${u.cleared}/${NL}`, u.completed?'Yes':'No', fmtD(u.completed), u.certId, fmtD(u.last)]));
+      `${u.cleared}/${NL}`, u.completed?'Yes':'No', fmtD(u.completed), u.certId, fmtD(u.certEmailed||(u.st.certificate&&u.st.certificate.emailedAt)), fmtD(u.last)]));
     const csv=rows.map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\r\n');
     const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'})); a.download=`dbs-quest-progress-${new Date().toISOString().slice(0,10)}.csv`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); };
   draw();
