@@ -984,6 +984,24 @@ body:not(.signed-in) .corner-partner,body:not(.signed-in) .sl-partner,body:not(.
 @media (max-width:1399px){body.slides-on .partner-foot{max-width:920px;padding-left:0;padding-right:0}}
 @media (max-height:760px) and (min-width:761px){.s1-text .sl-h1{font-size:clamp(36px,3.6vw,46px)!important}}
 @media (max-width:760px){.sl-h1,.s1-text .sl-h1{font-size:36px!important}.sl-body{font-size:18px}.sl-lead{font-size:21px}.sl-stat b{font-size:32px}}
+
+/* approval & organisations */
+.pend{display:grid;grid-template-columns:140px 1fr;gap:22px;align-items:start;max-width:760px;margin:0 auto}
+.pend-art{display:grid;place-items:center;padding-top:30px}
+.pend-list{margin:14px 0 4px}
+@media (max-width:640px){.pend{grid-template-columns:1fr}.pend-art{display:none}}
+.pend-badge{display:inline-grid;place-items:center;min-width:28px;height:28px;padding:0 8px;border-radius:99px;background:#d62839;color:#fff;font-size:15px;vertical-align:4px}
+.pend-rows,.org-rows{display:grid;gap:10px;margin-top:10px}
+.pr{display:grid;grid-template-columns:1fr minmax(260px,auto);gap:14px;align-items:center;border:2px solid #f0f0f3;border-radius:16px;padding:12px 14px}
+.pr b{display:block;font-size:16px} .pr span{display:block;font-size:13.5px;color:var(--ink-2)}
+.pr-act{display:grid;gap:8px} .pr-act .row{justify-content:flex-end} .pr-act .btn{min-height:40px;padding:8px 16px;font-size:14px}
+.org-add{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 10px} .org-add .f{flex:1 1 280px}
+.or{display:grid;grid-template-columns:160px 1fr auto;gap:14px;align-items:center;border:2px solid #f0f0f3;border-radius:16px;padding:10px 12px}
+.or b{display:block} .or span{font-size:13px;color:var(--ink-2)} .or .btn{min-height:38px;padding:7px 14px;font-size:13.5px;cursor:pointer}
+.plogo-prev.sm{height:64px;padding:6px;font-size:16px}
+.inline-err{grid-column:1/-1;margin-top:6px}
+select.f{appearance:auto;background:#fff}
+@media (max-width:700px){.pr,.or{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -1039,7 +1057,7 @@ const Cloud = (() => {
   const sb = on ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true}}) : null;
   let user = null, pushT = null, pending = null, recovery = false;
   const progKey = e => 'dbs-quest-progress-v2:' + e;
-  const toUser = p => p && ({id:p.id, email:p.email, name:p.name, org:p.org, is_admin:!!p.is_admin, created:p.created_at,
+  const toUser = p => p && ({id:p.id, email:p.email, name:p.name, org:p.org, org_id:p.org_id||null, status:p.status||'approved', is_admin:!!p.is_admin, created:p.created_at,
     rejectionRate: p.rejection_rate_band||p.rejection_rate_exact!=null ? {band:p.rejection_rate_band, exact:p.rejection_rate_exact, at:p.rejection_rate_at} : null});
   const nice = m => /invalid login/i.test(m) ? 'Incorrect email or password. Please try again.' : /already registered|already been registered/i.test(m) ? 'An account with this email already exists. Please sign in.' : /rate limit/i.test(m) ? 'Too many attempts — please wait a minute and try again.' : m;
   async function loadProfile(){
@@ -1048,6 +1066,8 @@ const Cloud = (() => {
     if(error) throw error;
     if(!p){ p = {id:u.id, email:u.email, name:u.user_metadata?.name||'', org:u.user_metadata?.org||''}; }
     user = toUser(p);
+    PARTNER_LOGO = '';
+    if(user.org_id){ const { data:o } = await sb.from('organisations').select('name,logo').eq('id', user.org_id).maybeSingle(); if(o){ user.orgName=o.name; if(user.status==='approved'||user.is_admin) PARTNER_LOGO=o.logo||''; } }
     const { data:pr } = await sb.from('progress').select('state').eq('user_id', u.id).maybeSingle();
     try{ localStorage.setItem(progKey(user.email), JSON.stringify(pr && pr.state && Object.keys(pr.state).length ? pr.state : {player:null, levels:{}, attempts:[]})); }catch(e){}
     return user;
@@ -1058,10 +1078,10 @@ const Cloud = (() => {
       if(!on) return;
       sb.auth.onAuthStateChange((ev)=>{ if(ev==='PASSWORD_RECOVERY'){ recovery=true; setTimeout(()=>window.showNewPassword && showNewPassword(), 0); } });
       try{ const { data:{ session } } = await sb.auth.getSession(); if(session) await loadProfile(); }catch(e){ console.warn('Cloud init', e); }
-      try{ const { data } = await sb.from('app_settings').select('value').eq('key','partner_logo').maybeSingle(); if(data && data.value){ PARTNER_LOGO=data.value; } else PARTNER_LOGO=''; }catch(e){}
+      if(!user) PARTNER_LOGO='';
     },
-    async register({name, org, email, password}){
-      const { data, error } = await sb.auth.signUp({ email, password, options:{ data:{ name, org }, emailRedirectTo: location.origin + location.pathname } });
+    async register({name, org, org_id, email, password}){
+      const { data, error } = await sb.auth.signUp({ email, password, options:{ data:{ name, org, org_id:org_id||'' }, emailRedirectTo: location.origin + location.pathname } });
       if(error) throw new Error(nice(error.message));
       if(!data.session) throw new Error('CHECK_EMAIL');
       await loadProfile(); return user;
@@ -1070,7 +1090,7 @@ const Cloud = (() => {
       const { error } = await sb.auth.signInWithPassword({ email, password }); if(error) throw new Error(nice(error.message));
       await loadProfile(); return user;
     },
-    async signOut(){ await this.flush(); user=null; try{ await sb.auth.signOut(); }catch(e){} },
+    async signOut(){ await this.flush(); user=null; PARTNER_LOGO=''; try{ await sb.auth.signOut(); }catch(e){} },
     async resetPassword(email){ const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }); if(error) throw new Error(nice(error.message)); },
     async setNewPassword(pw){ const { error } = await sb.auth.updateUser({ password: pw }); if(error) throw new Error(nice(error.message)); recovery=false; await loadProfile(); },
     async updateProfile(fields){ if(!user) return; const { error } = await sb.from('profiles').update(fields).eq('id', user.id); if(error) throw error; await loadProfile(); },
@@ -1079,6 +1099,12 @@ const Cloud = (() => {
       const { player, ...rest } = st; const { error } = await sb.from('progress').upsert({ user_id:user.id, state:rest, updated_at:new Date().toISOString() });
       if(error){ console.warn('progress sync failed', error); pending = pending || st; } },
     async logAttempt(a){ if(!user) return; const { error } = await sb.from('attempts').insert({ user_id:user.id, level:a.level, played_at:a.at, seconds:a.seconds, mcq:a.mcq, game:a.game, overall:a.overall, passed:a.passed, lives:a.lives, answers:a.answers, game_detail:a.gameDetail||null }); if(error) console.warn('attempt log failed', error); },
+    async refresh(){ return loadProfile(); },
+    async orgNames(){ const { data, error } = await sb.from('organisations').select('id,name').order('name'); if(error) throw error; return data||[]; },
+    async orgsFull(){ const { data, error } = await sb.from('organisations').select('id,name,logo,created_at').order('name'); if(error) throw error; return data||[]; },
+    async addOrg(name){ const { data, error } = await sb.from('organisations').insert({ name }).select('id,name').single(); if(error) throw new Error(/duplicate/i.test(error.message)?'An organisation with that name already exists.':error.message); return data; },
+    async setOrgLogo(id, logo){ const { error } = await sb.from('organisations').update({ logo }).eq('id', id); if(error) throw error; if(user && user.org_id===id){ PARTNER_LOGO=logo||''; } },
+    async review(uid, status, org_id){ const { error } = await sb.rpc('review_member', { p_user:uid, p_status:status, p_org:org_id||null }); if(error) throw error; },
     async setSetting(key, value){ const { error } = await sb.from('app_settings').upsert({ key, value, updated_at:new Date().toISOString() }); if(error) throw error; },
     async adminData(){
       const [p, pr, at] = await Promise.all([ sb.from('profiles').select('*').order('created_at',{ascending:false}),
@@ -1404,6 +1430,7 @@ function header(){ syncSignedIn();
 
 /* ---------- Level map ---------- */
 function showMap(){
+  if(needsApproval()) return showPending();
   const cleared = LEVELS.filter(l=>state.levels[l.id]?.passed).length;
   const nextId = (LEVELS.find(l=>isUnlocked(l.id)&&!state.levels[l.id]?.passed)||{}).id;
   $app.innerHTML = header() + `<div class="card map-head">
@@ -1836,14 +1863,16 @@ function showAdmin(){
     <p class="sub" style="margin:0">${Object.keys(MCQ).length} questions · 3 challenges · pass mark ${PASS_MARK}%</p></div>
     <div class="row no-print"><button class="btn ghost" id="pr">🖨 Print / save PDF</button><button class="btn ghost" id="so">Sign out</button><button class="btn" id="ex">Exit admin</button></div></div>
   ${printCover()}
-  <nav class="anav no-print"><a href="#a-prev">Preview</a><a href="#a-q">Question bank</a><a href="#a-ch">Challenges</a><a href="#a-res">Results</a></nav>
+  <nav class="anav no-print">${Cloud.on?'<a href="#a-pend">Approvals</a>':''}<a href="#a-prev">Preview</a><a href="#a-q">Question bank</a><a href="#a-ch">Challenges</a><a href="#a-res">Results</a></nav>
+  ${Cloud.on?`<section class="card asec no-print" id="a-pend"><h2>Pending approvals <span class="pend-badge" id="pendCount" hidden></span></h2><p class="sub">New members can’t play until an admin approves them and assigns their organisation.</p><div id="cloudPending"><p class="sub">Loading…</p></div></section>
+  <section class="card asec no-print"><h2>Organisations &amp; logos</h2><p class="sub">Each organisation’s logo appears in the “Logo” spot for its approved members.</p><div id="cloudOrgs"><p class="sub">Loading…</p></div></section>`:''}
 
   <section id="a-prev" class="card asec no-print"><h2>Preview any level or challenge</h2>
     <p class="sub">Plays exactly as trainees see it. Nothing is locked and nothing is saved to anyone’s progress.</p>
     <div class="pgrid">${LEVELS.map(l=>`<div class="pv"><b>Level ${l.id}</b><span>${l.title}</span>
       <div class="row"><button class="btn" data-pl="${l.id}">Play level</button>${gamesOf(l).map(gm=>`<button class="btn ghost" data-pg="${l.id}" data-gm="${gm}">${GAME_NAMES[gm]} only</button>`).join('')}</div></div>`).join('')}</div></section>
 
-  <div class="card asec no-print plogo-card"><div class="plogo-prev">${PARTNER_LOGO?`<img src="${PARTNER_LOGO}" alt="Current partner logo">`:`<span>${PARTNER_LABEL}</span>`}</div>
+  <div class="card asec no-print plogo-card" ${Cloud.on?'hidden':''}><div class="plogo-prev">${PARTNER_LOGO?`<img src="${PARTNER_LOGO}" alt="Current partner logo">`:`<span>${PARTNER_LABEL}</span>`}</div>
     <div><h2 style="margin:0">Partner logo (demo)</h2><p class="sub" style="margin:4px 0 10px">Upload any logo to show in the top-left placeholder on every page — handy for demonstrations. PNG, JPG or SVG. ${Cloud.on?'Shown to everyone who opens the site.':'Saved in this browser only.'}</p>
     <div class="row"><label class="btn ghost" for="plFile">⬆ Upload logo</label><input type="file" id="plFile" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden>${PARTNER_LOGO?'<button class="btn ghost" id="plReset">Reset to placeholder</button>':''}</div><div id="plMsg"></div></div></div>
   <div class="card asec no-print" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2 style="margin:0">DBS Hero Certificate</h2><p class="sub" style="margin:0">Awarded when a trainee clears all ${NL} levels.</p></div><button class="btn ghost" id="certPrev">Preview certificate</button></div>
@@ -1908,7 +1937,7 @@ function showAdmin(){
         c.getContext('2d').drawImage(im,0,0,c.width,c.height); setPartnerLogo(c.toDataURL('image/png')); showAdmin(); };
       im.onerror=()=>{ msg.innerHTML='<div class="fb no">Couldn’t read that image.</div>'; }; im.src=url; };
     rd.readAsDataURL(f); };
-  if(Cloud.on) fillCloudAdmin();
+  if(Cloud.on){ fillCloudAdmin(); fillCloudOrgs(); }
   document.getElementById('so').onclick = async () => { if(Cloud.on){ await Accounts.signOut(); state=Store.load(); showWelcome(); return; } Admin.signOut(); home(); };
   document.getElementById('ex').onclick = home;
   $app.querySelectorAll('[data-pl]').forEach(b=>b.onclick=()=>startLevel(+b.dataset.pl,{preview:true}));
@@ -2433,7 +2462,8 @@ function showAuth(mode='signin'){
     <p class="sub">${reg?'Your name and organisation appear on your DBS Hero Certificate.':'Sign in with your email to continue your quest.'}</p>
     <form id="af" novalidate>
       ${reg?`<label class="f" for="aName">Name</label><input class="f" id="aName" required autocomplete="name" placeholder="e.g. Tan Mei Ling">
-      <label class="f" for="aOrg">Organisation</label><input class="f" id="aOrg" required autocomplete="organization" placeholder="e.g. Hospital or clinic name">`:''}
+      <label class="f" for="aOrg">Organisation</label>${Cloud.on?`<select class="f" id="aOrgSel"><option value="">Loading organisations…</option></select>
+      <input class="f" id="aOrg" autocomplete="organization" placeholder="Type your organisation’s name" style="margin-top:8px" hidden>`:`<input class="f" id="aOrg" required autocomplete="organization" placeholder="e.g. Hospital or clinic name">`}`:''}
       <label class="f" for="aEmail">Email ID</label><input class="f" id="aEmail" type="email" required autocomplete="email" placeholder="name@example.com">
       <label class="f" for="aPw">Password</label><div class="pw"><input class="f" id="aPw" type="password" required autocomplete="${reg?'new-password':'current-password'}" ${reg?'minlength="8" placeholder="At least 8 characters"':''}><button type="button" class="pw-eye" id="pwEye" aria-label="Show password">Show</button></div>
       ${reg?`<label class="f" for="aPw2">Confirm password</label><input class="f" id="aPw2" type="password" required autocomplete="new-password">`:''}
@@ -2444,6 +2474,10 @@ function showAuth(mode='signin'){
     </form></div></div>`;
   const $=id=>document.getElementById(id), err=t=>{ $('aErr').innerHTML=`<div class="fb no">${t}</div>`; };
   (reg?$('aName'):$('aEmail')).focus();
+  const osel=$('aOrgSel');
+  if(osel){ Cloud.orgNames().then(list=>{ osel.innerHTML='<option value="">Choose your organisation…</option>'+list.map(o=>`<option value="${o.id}">${esc(o.name)}</option>`).join('')+'<option value="__other">My organisation isn’t listed</option>'; })
+      .catch(()=>{ osel.innerHTML='<option value="__other">Type your organisation below</option>'; $('aOrg').hidden=false; });
+    osel.onchange=()=>{ $('aOrg').hidden = osel.value!=='__other'; if(osel.value==='__other') $('aOrg').focus(); }; }
   $('tSign').onclick=()=>showAuth('signin'); $('tReg').onclick=()=>showAuth('register');
   const ts=$('toSign'); if(ts) ts.onclick=()=>showAuth('signin'); const tr=$('toReg'); if(tr) tr.onclick=()=>showAuth('register');
   const fg=$('forgot'); if(fg) fg.onclick=async()=>{ if(!Cloud.on) return err('Passwords can’t be recovered in this version. Ask your administrator to remove your account on this device, then register again.');
@@ -2453,12 +2487,13 @@ function showAuth(mode='signin'){
   $('pwEye').onclick=()=>{ const i=$('aPw'), show=i.type==='password'; i.type=show?'text':'password'; $('pwEye').textContent=show?'Hide':'Show'; };
   $('af').onsubmit=async e=>{ e.preventDefault();
     const email=$('aEmail').value.trim(), pw=$('aPw').value;
-    if(reg){ const name=$('aName').value.trim(), org=$('aOrg').value.trim();
+    if(reg){ const name=$('aName').value.trim(); let org=$('aOrg').value.trim(), org_id='';
+      if(osel){ if(osel.value && osel.value!=='__other'){ org_id=osel.value; org=osel.options[osel.selectedIndex].text; } else if(!osel.value) return err('Please choose your organisation.'); }
       if(!name) return err('Please enter your name.'); if(!org) return err('Please enter your organisation.');
       if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return err('Please enter a valid email address.');
       if(pw.length<8) return err('Password must be at least 8 characters.'); if(pw!==$('aPw2').value) return err('Passwords don’t match.');
       $('aGo').disabled=true;
-      try{ await Accounts.register({name,org,email,password:pw}); }catch(x){ $('aGo').disabled=false;
+      try{ await Accounts.register({name,org,org_id,email,password:pw}); }catch(x){ $('aGo').disabled=false;
         if(x.message==='CHECK_EMAIL'){ $('aErr').innerHTML='<div class="fb ok"><strong>Almost there!</strong>We’ve sent a confirmation link to '+esc(email)+'. Open it, then come back and sign in.</div>'; return; }
         return err(x.message); }
       state=Store.load(); return showBaseline();
@@ -2469,6 +2504,7 @@ function showAuth(mode='signin'){
     }
     state=Store.load(); refreshPartnerLogo();
     if(window._afterAuth==='admin'){ window._afterAuth=null; return Admin.on ? showAdmin() : showAdminLogin(); }
+    if(needsApproval()) return showPending();
     showMap(); };
 }
 
@@ -2495,7 +2531,7 @@ function showBaseline(){
     if(v!==null && (isNaN(v)||v<0||v>100)){ document.getElementById('rrErr').innerHTML='<div class="fb no">Please enter a percentage between 0 and 100.</div>'; return; }
     go.disabled=true;
     Promise.resolve(Accounts.update(Accounts.current(), {rejectionRate:{band:pick, exact:v, at:new Date().toISOString()}}))
-      .then(()=>{ state=Store.load(); showMap(); })
+      .then(()=>{ state=Store.load(); needsApproval() ? showPending() : showMap(); })
       .catch(x=>{ go.disabled=false; document.getElementById('rrErr').innerHTML='<div class="fb no">Couldn’t save your answer: '+esc(x.message||x)+'</div>'; }); };
 }
 
@@ -2529,7 +2565,7 @@ function certHTML(preview){
     <div class="c-abs logo">${REVVITY_LOGO}</div>
     <div class="c-abs tbox"><div class="t1">DBS<br>HERO</div><div class="t2">NEWBORN SCREENING</div></div>
     <div class="c-abs col lbl" style="top:10.1%">Course certificate<br>presented to</div>
-    <div class="c-abs col val" style="top:18.6%"><div class="name">${esc(p.name)}</div>${p.org?`<div class="sid">${esc(p.org)}</div>`:''}</div>
+    <div class="c-abs col val" style="top:18.6%"><div class="name">${esc(p.name)}</div>${(Cloud.user&&Cloud.user.orgName||p.org)?`<div class="sid">${esc(Cloud.user&&Cloud.user.orgName||p.org)}</div>`:''}</div>
     <div class="c-abs rule" style="top:24.98%"></div>
     <div class="c-abs col lbl" style="top:27.6%">On the completion of the Revvity<br>training course entitled</div>
     <div class="c-abs col val course" style="top:32.4%">DBS Quest: Dried Blood Spot Collection<small>for newborn screening · ${NL} levels</small></div>
@@ -2845,14 +2881,69 @@ addEventListener('keydown',e=>{
     if(Math.abs(dx)>70 && Math.abs(dx)>Math.abs(dy)*1.5){ if(dx<0 && slideIdx<2) showIntro(slideIdx+1,1); else if(dx>0 && slideIdx>0) showIntro(slideIdx-1,-1); } },{passive:true});
 })();
 
+
+/* ---------- Approval: members wait until an admin approves them ---------- */
+const needsApproval = () => Cloud.on && Cloud.user && !Cloud.user.is_admin && Cloud.user.status!=='approved';
+function showPending(){
+  const u=Cloud.user||{}, rej=u.status==='rejected';
+  $app.innerHTML = header() + `<div class="card pend"><div class="pend-art">${mascot(rej?'oops':'happy',110)}</div><div>
+    <span class="tag">${rej?'Registration not approved':'Almost there'}</span>
+    <h2>${rej?'Your registration wasn’t approved':'Waiting for approval'}</h2>
+    <p class="sub">${rej?'An administrator didn’t approve this account. If you think this is a mistake, please contact your training coordinator.'
+      :`Thanks, ${esc(u.name||'hero')}! Your account for <b>${esc(u.orgName||u.org||'your organisation')}</b> has been sent to an administrator. You’ll be able to start your quest as soon as it’s approved.`}</p>
+    <ul class="list pend-list"><li><b>Email ID</b>${esc(u.email||'')}</li><li><b>Organisation</b>${esc(u.orgName||u.org||'—')}</li></ul>
+    <div id="pErr"></div>
+    <div class="actions">${rej?'':'<button class="btn ghost" id="pChk">Check again</button>'}<button class="btn" id="pOut">Sign out</button></div></div></div>`;
+  const c=document.getElementById('pChk'); if(c) c.onclick=async()=>{ c.disabled=true; try{ await Cloud.refresh(); state=Store.load(); refreshPartnerLogo(); if(!needsApproval()) return showMap(); document.getElementById('pErr').innerHTML='<div class="fb">Still waiting — please check back later.</div>'; }catch(e){ document.getElementById('pErr').innerHTML='<div class="fb no">'+esc(e.message)+'</div>'; } c.disabled=false; };
+  document.getElementById('pOut').onclick=async()=>{ await Accounts.signOut(); state=Store.load(); showWelcome(); };
+}
+function readLogoFile(f){ return new Promise((res,rej)=>{ if(f.size>5e6) return rej(new Error('That file is over 5 MB — please choose a smaller logo.'));
+  const rd=new FileReader(); rd.onerror=()=>rej(new Error('Couldn’t read that file.'));
+  rd.onload=()=>{ const url=rd.result; if(f.type==='image/svg+xml') return res(url);
+    const im=new Image(); im.onload=()=>{ const k=Math.min(1,600/im.width,200/im.height), c=document.createElement('canvas'); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k); c.getContext('2d').drawImage(im,0,0,c.width,c.height); res(c.toDataURL('image/png')); };
+    im.onerror=()=>rej(new Error('Couldn’t read that image.')); im.src=url; };
+  rd.readAsDataURL(f); }); }
+async function fillCloudOrgs(){
+  const P=document.getElementById('cloudPending'), O=document.getElementById('cloudOrgs'); if(!P && !O) return;
+  try{
+    const [orgs, d] = await Promise.all([Cloud.orgsFull(), Cloud.adminData()]);
+    const opts = sel => orgs.map(o=>`<option value="${o.id}" ${o.id===sel?'selected':''}>${esc(o.name)}</option>`).join('');
+    const pend = d.profiles.filter(u=>u.status==='pending' && !u.is_admin);
+    if(P){ P.innerHTML = !pend.length ? '<p class="sub">No one is waiting for approval.</p>' :
+      `<div class="pend-rows">${pend.map(u=>{ const match=orgs.find(o=>o.id===u.org_id) || orgs.find(o=>o.name.trim().toLowerCase()===(u.org||'').trim().toLowerCase());
+        return `<div class="pr" data-u="${u.id}"><div><b>${esc(u.name)}</b><span>${esc(u.email)} · registered ${u.created?new Date(u.created).toLocaleDateString():''}</span><span>Typed organisation: <i>${esc(u.org||'—')}</i></span></div>
+          <div class="pr-act"><select class="f pr-org" aria-label="Organisation for ${esc(u.name)}"><option value="">${orgs.length?'Choose organisation…':'No organisations yet'}</option>${opts(match&&match.id)}${u.org&&!match?`<option value="__new">＋ Create “${esc(u.org)}”</option>`:''}</select>
+          <div class="row"><button class="btn ghost pr-no">Reject</button><button class="btn pr-ok">Approve</button></div></div></div>`; }).join('')}</div>`;
+      P.querySelectorAll('.pr').forEach(r=>{ const uid=r.dataset.u, u=pend.find(x=>x.id===uid), sel=r.querySelector('.pr-org');
+        const go=async st=>{ r.querySelectorAll('button,select').forEach(b=>b.disabled=true);
+          try{ let org=sel.value; if(st==='approved'){ if(!org) throw new Error('Choose an organisation first.'); if(org==='__new'){ org=(await Cloud.addOrg(u.org.trim())).id; } }
+            await Cloud.review(uid, st, org&&org!=='__new'?org:null); showAdmin(); }
+          catch(e){ r.querySelectorAll('button,select').forEach(b=>b.disabled=false); alertIn(r, e.message); } };
+        r.querySelector('.pr-ok').onclick=()=>go('approved'); r.querySelector('.pr-no').onclick=()=>go('rejected'); }); }
+    if(O){ const count=id=>d.profiles.filter(u=>u.org_id===id && u.status==='approved').length;
+      O.innerHTML = `<div class="org-add"><input class="f" id="orgNew" placeholder="New organisation name, e.g. KK Women’s and Children’s Hospital"><button class="btn" id="orgAdd">Add organisation</button></div>
+        ${!orgs.length?'<p class="sub">No organisations yet. Add one above, then upload its logo.</p>':`<div class="org-rows">${orgs.map(o=>`<div class="or" data-o="${o.id}"><div class="plogo-prev sm">${o.logo?`<img src="${o.logo}" alt="${esc(o.name)} logo">`:'<span>Logo</span>'}</div>
+          <div><b>${esc(o.name)}</b><span>${count(o.id)} approved member${count(o.id)===1?'':'s'}</span></div>
+          <div class="row"><label class="btn ghost">⬆ ${o.logo?'Replace':'Upload'} logo<input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden></label>${o.logo?'<button class="btn ghost or-rm">Remove logo</button>':''}</div></div>`).join('')}</div>`}`;
+      const add=document.getElementById('orgAdd'); add.onclick=async()=>{ const n=document.getElementById('orgNew').value.trim(); if(!n) return; add.disabled=true; try{ await Cloud.addOrg(n); showAdmin(); }catch(e){ add.disabled=false; alertIn(O.querySelector('.org-add'), e.message); } };
+      O.querySelectorAll('.or').forEach(r=>{ const id=r.dataset.o;
+        r.querySelector('input[type=file]').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; try{ const url=await readLogoFile(f); await Cloud.setOrgLogo(id,url); refreshPartnerLogo(); showAdmin(); }catch(x){ alertIn(r, x.message); } };
+        const rm=r.querySelector('.or-rm'); if(rm) rm.onclick=async()=>{ try{ await Cloud.setOrgLogo(id,null); refreshPartnerLogo(); showAdmin(); }catch(x){ alertIn(r, x.message); } }; }); }
+    const badge=document.getElementById('pendCount'); if(badge){ badge.textContent=pend.length; badge.hidden=!pend.length; }
+  }catch(e){ if(P) P.innerHTML=`<div class="fb no">Couldn’t load approvals: ${esc(e.message||String(e))}</div>`; if(O) O.innerHTML=''; }
+}
+function alertIn(el, msg){ let m=el.querySelector('.inline-err'); if(!m){ m=document.createElement('div'); m.className='inline-err fb no'; el.appendChild(m); } m.textContent=msg; }
+
 /* ---------- Cloud admin tables ---------- */
 async function fillCloudAdmin(){
   const A=document.getElementById('cloudAcc'), R=document.getElementById('cloudRes');
   try{
-    const d=await Cloud.adminData(), prog=Object.fromEntries(d.progress.map(x=>[x.user_id,x.state||{}])), byId=Object.fromEntries(d.profiles.map(u=>[u.id,u]));
+    const d=await Cloud.adminData(); let orgMap={}; try{ orgMap=Object.fromEntries((await Cloud.orgsFull()).map(o=>[o.id,o.name])); }catch(e){}
+    d.profiles.forEach(u=>{ if(u.org_id && orgMap[u.org_id]) u.org=orgMap[u.org_id]; });
+    const prog=Object.fromEntries(d.progress.map(x=>[x.user_id,x.state||{}])), byId=Object.fromEntries(d.profiles.map(u=>[u.id,u]));
     if(A) A.innerHTML = !d.profiles.length ? '<p class="sub">No trainees yet.</p>' : `<p class="sub">${d.profiles.length} account${d.profiles.length>1?'s':''}. To remove an account or reset access, use Authentication → Users in the Supabase dashboard.</p>
-      <div class="tblwrap"><table class="rt"><thead><tr><th>Name</th><th>Organisation</th><th>Email ID</th><th>Registered</th><th>Rejection rate (at sign-up)</th><th>Levels cleared</th><th>Role</th></tr></thead><tbody>${d.profiles.map(u=>{ const st=prog[u.id]||{}; const c=LEVELS.filter(l=>st.levels&&st.levels[l.id]&&st.levels[l.id].passed).length;
-        return `<tr><td>${esc(u.name)}</td><td>${esc(u.org)}</td><td>${esc(u.email)}</td><td>${u.created?new Date(u.created).toLocaleDateString():''}</td><td>${rrLabel(u.rejectionRate)}</td><td>${c}/${NL}</td><td>${u.is_admin?'<span class="pill ok">Admin</span>':'Trainee'}</td></tr>`; }).join('')}</tbody></table></div>`;
+      <div class="tblwrap"><table class="rt"><thead><tr><th>Name</th><th>Organisation</th><th>Email ID</th><th>Registered</th><th>Rejection rate (at sign-up)</th><th>Levels cleared</th><th>Status</th></tr></thead><tbody>${d.profiles.map(u=>{ const st=prog[u.id]||{}; const c=LEVELS.filter(l=>st.levels&&st.levels[l.id]&&st.levels[l.id].passed).length;
+        return `<tr><td>${esc(u.name)}</td><td>${esc(u.org)}</td><td>${esc(u.email)}</td><td>${u.created?new Date(u.created).toLocaleDateString():''}</td><td>${rrLabel(u.rejectionRate)}</td><td>${c}/${NL}</td><td>${u.is_admin?'<span class="pill ok">Admin</span>':u.status==='approved'?'Approved':u.status==='rejected'?'<span class="pill no">Rejected</span>':'<span class="pill no">Pending</span>'}</td></tr>`; }).join('')}</tbody></table></div>`;
     if(R){ const at=d.attempts;
       const miss={}; at.forEach(a=>(a.answers||[]).forEach(x=>{ if(!x.ok) miss[x.id]=(miss[x.id]||0)+1; })); const top=Object.entries(miss).filter(([id])=>MCQ[id]).sort((a,b)=>b[1]-a[1]).slice(0,5);
       R.innerHTML = !at.length ? '<p class="sub">No attempts yet.</p>' : `<div class="tblwrap"><table class="rt"><thead><tr><th>Date</th><th>Trainee</th><th>Organisation</th><th>Level</th><th>Questions</th><th>Challenge</th><th>Overall</th><th>Result</th><th>Time</th></tr></thead><tbody>
@@ -2875,7 +2966,7 @@ function showNewPassword(){
 (async function boot(){
   if(Cloud.on){ await Cloud.init(); refreshPartnerLogo(); if(Cloud.recovery) return; }
   state = Store.load();
-  state.player ? showMap() : showWelcome();
+  state.player ? (needsApproval() ? showPending() : showMap()) : showWelcome();
 })();
 </script>
 </body>
