@@ -1990,7 +1990,7 @@ function showAdmin(tab){
   $app.innerHTML = header() + `
   <div class="card admin-top"><div><span class="tag">Administrator</span><h2>Content review</h2>
     <p class="sub" style="margin:0">${Object.keys(MCQ).length} questions · 5 challenges · pass mark ${PASS_MARK}%</p></div>
-    <div class="row no-print"><button class="btn ghost" id="pr">🖨 Print / save PDF</button><button class="btn ghost" id="so">Sign out</button><button class="btn" id="ex">Exit admin</button></div></div>
+    <div class="row no-print">${Cloud.on?'<button class="btn ghost" id="tce">📧 Test certificate email</button>':''}<button class="btn ghost" id="pr">🖨 Print / save PDF</button><button class="btn ghost" id="so">Sign out</button><button class="btn" id="ex">Exit admin</button></div></div>
   ${Cloud.on?adminTabs():''}
   ${printCover()}
   <nav class="anav no-print"><a href="#a-prev">Preview</a><a href="#a-q">Question bank</a><a href="#a-ch">Challenges</a>${Cloud.on?'':'<a href="#a-res-local">Results</a>'}</nav>
@@ -2052,6 +2052,7 @@ function showAdmin(tab){
       return top.length?`<h3 style="margin-top:18px">Most-missed questions</h3><ul class="list">${top.map(([id,c])=>`<li><b>${esc(MCQ[id].q)}</b>Missed ${c} time${c>1?'s':''}</li>`).join('')}</ul>`:''; })():''}
   </section>`;
   document.getElementById('pr').onclick = () => window.print();
+  const tce=document.getElementById('tce'); if(tce) tce.onclick=()=>showCertificate(true);
   document.getElementById('certPrev').onclick = () => showCertificate(true);
   $app.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{ if(!b.dataset.armed){ b.dataset.armed=1; b.textContent='Tap again to remove'; setTimeout(()=>{ if(b.isConnected){ delete b.dataset.armed; b.textContent='Remove'; } },3000); return; }
     Accounts.remove(b.dataset.del); state=Store.load(); showAdmin(); });
