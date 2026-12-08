@@ -1210,8 +1210,8 @@ const Cloud = (() => {
       if(error){ console.warn('progress sync failed', error); pending = pending || st; } },
     async logAttempt(a){ if(!user) return; const { error } = await sb.from('attempts').insert({ user_id:user.id, level:a.level, played_at:a.at, seconds:a.seconds, mcq:a.mcq, game:a.game, overall:a.overall, passed:a.passed, lives:a.lives, answers:a.answers, game_detail:a.gameDetail||null }); if(error) console.warn('attempt log failed', error); },
     async refresh(){ return loadProfile(); },
-    async emailCertificate(pdf){ await this.flush();
-      const { data, error } = await sb.functions.invoke('send-certificate', { body:{ pdf } });
+    async emailCertificate(pdf, test){ await this.flush();
+      const { data, error } = await sb.functions.invoke('send-certificate', { body:{ pdf, test:!!test } });
       if(error){ let msg = error.message || 'Could not reach the email service.';
         try{ const j = await error.context.json(); if(j && j.error) msg = j.error; }catch(e){}
         if(/failed to send a request|not found|404/i.test(msg)) msg = 'Certificate email isn’t switched on yet — your administrator needs to finish the email set-up.';
@@ -2708,10 +2708,10 @@ function certHTML(preview){
 const PDF_LIBS = ['https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js','https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js'];
 const certMail = { sending:false, tried:false, error:'' };
 function loadScript(src){ return new Promise((res,rej)=>{ if(document.querySelector(`script[data-src="${src}"]`)) return res(); const sc=document.createElement('script'); sc.src=src; sc.dataset.src=src; sc.onload=res; sc.onerror=()=>rej(new Error('Couldn’t load the PDF maker — check your internet connection.')); document.head.appendChild(sc); }); }
-async function certificatePDF(){
+async function certificatePDF(preview){
   for(const src of PDF_LIBS) await loadScript(src);
   const host=document.createElement('div'); host.setAttribute('aria-hidden','true'); host.style.cssText='position:fixed;left:-12000px;top:0;width:794px;pointer-events:none';
-  host.innerHTML=certHTML(false); const sheet=host.querySelector('.cert-sheet'); sheet.removeAttribute('id'); sheet.style.width='794px'; document.body.appendChild(host);
+  host.innerHTML=certHTML(!!preview); const sheet=host.querySelector('.cert-sheet'); sheet.removeAttribute('id'); sheet.style.width='794px'; document.body.appendChild(host);
   try{ if(document.fonts && document.fonts.ready) await document.fonts.ready; await new Promise(r=>setTimeout(r,150));
     const img=await window.htmlToImage.toJpeg(host.querySelector('.cert'),{quality:.9,pixelRatio:2,backgroundColor:'#ffffff'});
     const pdf=new window.jspdf.jsPDF({orientation:'portrait',unit:'mm',format:'a4',compress:true}); pdf.addImage(img,'JPEG',0,0,210,297);
@@ -2733,6 +2733,14 @@ async function sendCertEmail(manual){
   catch(e){ certMail.error = e.message || String(e); console.warn('certificate email', e); }
   finally{ certMail.sending=false; bindCertMail(); }
 }
+async function sendTestCertEmail(){
+  const box=document.getElementById('certTest'); if(!box || !Cloud.user) return; const em=esc(Cloud.user.email);
+  box.innerHTML=`<span class="cm-spin"></span> Sending a test certificate to <b>${em}</b>…`;
+  try{ const pdf=await certificatePDF(true); await Cloud.emailCertificate(pdf, true);
+    box.innerHTML=`<span class="cm-ic ok">✓</span> Test email sent to <b>${em}</b> — check your inbox (and spam folder). <button class="link" id="certTestGo">Send another</button>`; }
+  catch(e){ box.innerHTML=`<span class="cm-ic no">!</span> Test email failed: ${esc(e.message||String(e))} <button class="link" id="certTestGo">Try again</button>`; }
+  const b=document.getElementById('certTestGo'); if(b) b.onclick=sendTestCertEmail;
+}
 function showCertificate(preview=false){
   const ok = preview || LEVELS.every(l=>state.levels[l.id]?.passed);
   if(!ok) return showMap();
@@ -2740,8 +2748,10 @@ function showCertificate(preview=false){
   $app.innerHTML = header() + `<div class="card cert-wrap"><div class="cert-actions"><div><span class="tag">${preview?'Preview':'Your reward'}</span><h2>DBS Hero Certificate</h2></div>
     <div class="row"><button class="btn ghost" id="cb">${preview?'Back to admin':'Back to levels'}</button><button class="btn coral" id="cp">🖨 Print / save PDF</button></div></div>
     ${!preview && Cloud.on ? `<div class="cert-mail" id="certMail" role="status">${certMailHTML()}</div>` : ''}
+    ${preview && Cloud.on ? `<div class="cert-mail" id="certTest" role="status">📧 <span>Check the certificate email without finishing the game: <button class="link" id="certTestGo">Send me a test email</button></span></div>` : ''}
     <div class="cert-scale">${certHTML(preview)}</div></div>`;
   document.getElementById('cb').onclick = preview ? showAdmin : showMap;
+  const tg=document.getElementById('certTestGo'); if(tg) tg.onclick=sendTestCertEmail;
   if(!preview && Cloud.on){ bindCertMail(); if(!state.certificate.emailedAt && !certMail.sending && !certMail.tried) sendCertEmail(false); }
   document.getElementById('cp').onclick = () => { document.body.classList.add('print-cert'); window.print(); setTimeout(()=>document.body.classList.remove('print-cert'),500); };
   addEventListener('afterprint',()=>document.body.classList.remove('print-cert'),{once:true});
@@ -3131,10 +3141,11 @@ async function showCloudAdmin(){
               members:['Members & approvals','Approve new sign-ups and assign each member to an organisation.'],
               orgs:['Organisations & logos','Every registered organisation and the logo its members see.'] }[adminTab];
   $app.innerHTML = header() + `<div class="card admin-top"><div><span class="tag">Administrator</span><h2>${T[0]}</h2><p class="sub" style="margin:0">${T[1]}</p></div>
-    <div class="row no-print"><button class="btn ghost" id="rf">↻ Refresh</button><button class="btn ghost" id="so">Sign out</button><button class="btn" id="ex">Exit admin</button></div></div>
+    <div class="row no-print"><button class="btn ghost" id="tce">📧 Test certificate email</button><button class="btn ghost" id="rf">↻ Refresh</button><button class="btn ghost" id="so">Sign out</button><button class="btn" id="ex">Exit admin</button></div></div>
     ${adminTabs()}<div id="admBody"><div class="card"><p class="sub">Loading from the database…</p></div></div>`;
   bindAdminTabs();
   document.getElementById('rf').onclick = () => showCloudAdmin();
+  document.getElementById('tce').onclick = () => showCertificate(true);
   document.getElementById('so').onclick = async () => { await Accounts.signOut(); state=Store.load(); showWelcome(); };
   document.getElementById('ex').onclick = home;
   const tab = adminTab; let D;
