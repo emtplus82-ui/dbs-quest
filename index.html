@@ -1100,6 +1100,12 @@ select.f:focus,input.f:focus{outline:3px solid #ffeb0f;outline-offset:1px;border
 .mem td .inline-err{margin:4px 0 0;padding:2px 8px;border:0;border-radius:8px;font-size:12.5px;display:inline-block;box-shadow:none}
 .rt.ptab th,.rt.ptab td{padding:7px 6px} .rt.ptab th.lvh{width:44px}
 @media (max-width:900px){#pcsv{grid-column:1/-1}}
+.rr-sel{max-width:360px;font-size:17px;font-weight:700}
+.rrc{font-weight:700}
+.rr-break{display:grid;gap:8px;max-width:620px}
+.rrb{display:grid;grid-template-columns:130px 1fr 32px 44px;gap:10px;align-items:center;font-size:14.5px}
+.rrb span{font-weight:700} .rrb small{color:#6b6b73}
+.rrb-bar{height:12px;background:#efeff2;border-radius:99px;overflow:hidden} .rrb-bar i{display:block;height:100%;background:#761aac;border-radius:99px}
 </style>
 </head>
 <body>
@@ -2619,27 +2625,22 @@ function showAuth(mode='signin'){
 
 
 /* ---------- First question for new users: sample rejection rate ---------- */
-const RR_BANDS = [['lt1','Less than 1%'],['1to2','1% – 2%'],['2to5','2% – 5%'],['5to10','5% – 10%'],['gt10','More than 10%'],['unknown','I don’t know']];
-const rrLabel = r => !r ? '—' : r.exact!=null && r.exact!=='' ? `${r.exact}%` : (RR_BANDS.find(b=>b[0]===r.band)||[,'—'])[1];
+const RR_BANDS = [['0to2','0 – 2%'],['2to5','2 – 5%'],['gt5','More than 5%']];
+const RR_OLD = {lt1:'Less than 1%','1to2':'1 – 2%','5to10':'5 – 10%',gt10:'More than 10%',unknown:'I don’t know'};   // answers saved before the dropdown
+const rrLabel = r => !r || !r.band ? (r && r.exact!=null && r.exact!=='' ? `${r.exact}%` : '—') : ((RR_BANDS.find(b=>b[0]===r.band)||[])[1] || RR_OLD[r.band] || '—');
 function showBaseline(){
-  let pick=null;
   $app.innerHTML = header() + `<div class="card rr"><div class="rr-art">${mascot('happy',100)}</div><div>
     <span class="tag">Before we begin · Question 1</span>
     <h2>What is your sample rejection rate?</h2>
     <p class="sub">Roughly what share of the dried blood spot samples you (or your unit) send are rejected by the screening laboratory? There’s no right or wrong answer — it helps us see how DBS Quest makes a difference.</p>
-    <div class="rr-opts" role="radiogroup" aria-label="Sample rejection rate">${RR_BANDS.map(([k,l])=>`<button type="button" class="rr-o" role="radio" aria-checked="false" data-b="${k}">${l}</button>`).join('')}</div>
-    <label class="f" for="rrExact">Know the exact figure? <span class="sub">(optional)</span></label>
-    <div class="rr-exact"><input class="f" id="rrExact" type="number" min="0" max="100" step="0.1" inputmode="decimal" placeholder="e.g. 2.5"><span>%</span></div>
+    <label class="f" for="rrSel">Sample rejection rate</label>
+    <select class="f rr-sel" id="rrSel" required><option value="" selected disabled>Select…</option>${RR_BANDS.map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select>
     <div id="rrErr"></div>
     <div class="actions"><button class="btn big-btn" id="rrGo" disabled>Continue <span class="arr">→</span></button></div></div></div>`;
-  const go=document.getElementById('rrGo'), ex=document.getElementById('rrExact');
-  const sync=()=>{ go.disabled = !(pick || ex.value!==''); };
-  $app.querySelectorAll('.rr-o').forEach(b=>b.onclick=()=>{ pick=b.dataset.b; $app.querySelectorAll('.rr-o').forEach(x=>{ x.classList.toggle('on',x===b); x.setAttribute('aria-checked',x===b); }); if(pick==='unknown') ex.value=''; sync(); });
-  ex.oninput=()=>{ const v=parseFloat(ex.value); if(!isNaN(v)){ const band=v<1?'lt1':v<2?'1to2':v<5?'2to5':v<=10?'5to10':'gt10'; pick=band; $app.querySelectorAll('.rr-o').forEach(x=>{ x.classList.toggle('on',x.dataset.b===band); x.setAttribute('aria-checked',x.dataset.b===band); }); } sync(); };
-  go.onclick=()=>{ const v=ex.value===''?null:parseFloat(ex.value);
-    if(v!==null && (isNaN(v)||v<0||v>100)){ document.getElementById('rrErr').innerHTML='<div class="fb no">Please enter a percentage between 0 and 100.</div>'; return; }
-    go.disabled=true;
-    Promise.resolve(Accounts.update(Accounts.current(), {rejectionRate:{band:pick, exact:v, at:new Date().toISOString()}}))
+  const go=document.getElementById('rrGo'), sel=document.getElementById('rrSel');
+  sel.onchange=()=>{ go.disabled=!sel.value; };
+  go.onclick=()=>{ if(!sel.value) return; go.disabled=true;
+    Promise.resolve(Accounts.update(Accounts.current(), {rejectionRate:{band:sel.value, exact:null, at:new Date().toISOString()}}))
       .then(()=>{ state=Store.load(); needsApproval() ? showPending() : showMap(); })
       .catch(x=>{ go.disabled=false; document.getElementById('rrErr').innerHTML='<div class="fb no">Couldn’t save your answer: '+esc(x.message||x)+'</div>'; }); };
 }
@@ -3055,6 +3056,11 @@ async function loadAdmin(){
   let orgs = [], schemaErr = null;
   try{ orgs = await Cloud.orgsFull(); }catch(e){ schemaErr = e; }
   const orgById = Object.fromEntries(orgs.map(o=>[o.id,o]));
+  // Link approved members (and admins) whose typed organisation matches an organisation by name
+  const byName = Object.fromEntries(orgs.map(o=>[o.name.trim().toLowerCase(), o.id]));
+  for(const u of d.profiles){ const hit = !u.org_id && (u.status==='approved' || u.is_admin) && byName[(u.org||'').trim().toLowerCase()];
+    if(hit){ try{ await Cloud.setMemberOrg(u.id, hit); u.org_id = hit; }catch(e){} } }
+  if(Cloud.user && Cloud.user.org_id) refreshPartnerLogo();
   const prog = Object.fromEntries(d.progress.map(x=>[x.user_id,x]));
   const att = {}; d.attempts.forEach(a=>(att[a.user_id]=att[a.user_id]||[]).push(a));
   d.profiles.forEach(u=>{
@@ -3117,14 +3123,17 @@ function renderAdminProgress(P, D){
       <select class="f" id="ps"><option value="all">Everyone</option><option value="completed">Completed</option><option value="progress">In progress</option><option value="notstarted">Not started</option><option value="pending">Awaiting approval</option><option value="rejected">Access removed</option></select>
       <button class="btn ghost" id="pcsv">⬇ Download CSV</button></div>
       <p class="sub" id="pcount"></p>
-      <div class="tblwrap"><table class="rt ptab"><thead><tr><th>Trainee</th><th>Organisation</th><th>Status</th>${LEVELS.map(l=>`<th class="lvh" title="${esc(l.title)}">L${l.id}</th>`).join('')}<th>Cleared</th><th>Completed on</th><th>Last active</th></tr></thead><tbody id="pbody"></tbody></table></div>
+      <div class="tblwrap"><table class="rt ptab"><thead><tr><th>Trainee</th><th>Organisation</th><th>Status</th><th>Rejection rate</th>${LEVELS.map(l=>`<th class="lvh" title="${esc(l.title)}">L${l.id}</th>`).join('')}<th>Cleared</th><th>Completed on</th><th>Last active</th></tr></thead><tbody id="pbody"></tbody></table></div>
       <p class="sub lv-key"><span class="lv ok">✓</span> cleared (★ = best stars) &nbsp; <span class="lv try">2×</span> tried, not cleared yet (last score) &nbsp; <span class="lv none">—</span> not played. Click a trainee to see every attempt.</p></section>
+    <section class="card asec"><h2>Sample rejection rate at sign-up</h2><p class="sub">What each trainee selected when they registered.</p>
+      <div class="rr-break">${[...RR_BANDS, ['','Not answered']].map(([k,l])=>{ const c=ppl.filter(u=>k ? (u.rejectionRate&&u.rejectionRate.band)===k : !(u.rejectionRate&&RR_BANDS.some(b=>b[0]===u.rejectionRate.band))).length, pc=ppl.length?Math.round(c/ppl.length*100):0;
+        return `<div class="rrb"><span>${l}</span><div class="rrb-bar"><i style="width:${pc}%"></i></div><b>${c}</b><small>${pc}%</small></div>`; }).join('')}</div></section>
     <section class="card asec" id="pmiss"></section>`;
   const lvCell = (u,l) => { const s=u.st.levels && u.st.levels[l.id];
     if(!s || !s.attempts) return '<td class="lv none">—</td>';
     return s.passed ? `<td class="lv ok" title="Cleared · best ${s.best}% · ${s.attempts} attempt${s.attempts>1?'s':''}">✓<small>${'★'.repeat(s.bestStars||0)}</small></td>`
                     : `<td class="lv try" title="Not cleared yet · last score ${s.lastScore}% · ${s.attempts} attempt${s.attempts>1?'s':''}">${s.attempts}×<small>${s.lastScore}%</small></td>`; };
-  const detail = u => `<tr class="pdet"><td colspan="${6+NL}"><div class="pdet-in">
+  const detail = u => `<tr class="pdet"><td colspan="${7+NL}"><div class="pdet-in">
       <div class="pdet-meta"><span><b>Email ID</b>${esc(u.email)}</span><span><b>Registered</b>${fmtD(u.created)}</span><span><b>Rejection rate (at sign-up)</b>${rrLabel(u.rejectionRate)}</span>${u.certId?`<span><b>Certificate</b>${esc(u.certId)}</span>`:''}</div>
       ${u.att.length ? `<table class="rt sm"><thead><tr><th>Date</th><th>Level</th><th>Questions</th><th>Challenge</th><th>Overall</th><th>Result</th><th>Time</th></tr></thead><tbody>${u.att.map(a=>`<tr><td>${new Date(a.played_at).toLocaleString()}</td><td>${a.level}</td><td>${a.mcq}%</td><td>${LEVELS[a.level-1]&&gameOf(LEVELS[a.level-1])?a.game+'%':'—'}</td><td><b>${a.overall}%</b></td><td>${a.passed?'<span class="pill ok">Cleared</span>':'<span class="pill no">Not yet</span>'}</td><td>${Math.floor((a.seconds||0)/60)}m ${(a.seconds||0)%60}s</td></tr>`).join('')}</tbody></table>` : '<p class="sub">No attempts yet.</p>'}
     </div></td></tr>`;
@@ -3133,7 +3142,7 @@ function renderAdminProgress(P, D){
   const draw = () => { const list=filt(), tb=document.getElementById('pbody');
     document.getElementById('pcount').textContent = `Showing ${list.length} of ${ppl.length} trainee${ppl.length===1?'':'s'}`;
     document.querySelectorAll('.tile').forEach(t=>t.classList.toggle('on', t.dataset.f===document.getElementById('ps').value));
-    tb.innerHTML = !list.length ? `<tr><td colspan="${6+NL}" class="sub">No trainees match.</td></tr>` : list.map(u=>`<tr class="prow" data-u="${u.id}" tabindex="0"><td><b>${esc(u.name)}</b><small>${esc(u.email)}</small></td><td>${u.orgLabel?esc(u.orgLabel):`<span class="sub">${u.org?esc(u.org)+' (typed)':'—'}</span>`}</td><td>${phasePill(u)}</td>${LEVELS.map(l=>lvCell(u,l)).join('')}
+    tb.innerHTML = !list.length ? `<tr><td colspan="${7+NL}" class="sub">No trainees match.</td></tr>` : list.map(u=>`<tr class="prow" data-u="${u.id}" tabindex="0"><td><b>${esc(u.name)}</b><small>${esc(u.email)}</small></td><td>${u.orgLabel?esc(u.orgLabel):`<span class="sub">${u.org?esc(u.org)+' (typed)':'—'}</span>`}</td><td>${phasePill(u)}</td><td class="rrc">${rrLabel(u.rejectionRate)}</td>${LEVELS.map(l=>lvCell(u,l)).join('')}
       <td><div class="mini"><i style="width:${u.cleared/NL*100}%"></i></div>${u.cleared}/${NL}</td><td>${u.completed?`<b class="okc">${fmtD(u.completed)||'Yes'}</b>`:'—'}</td><td>${fmtD(u.last)||'—'}</td></tr>`).join('');
     tb.querySelectorAll('.prow').forEach(r=>{ const tog=()=>{ const nx=r.nextElementSibling; if(nx && nx.classList.contains('pdet')){ nx.remove(); r.classList.remove('open'); return; } r.insertAdjacentHTML('afterend', detail(ppl.find(u=>u.id===r.dataset.u))); r.classList.add('open'); };
       r.onclick=tog; r.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); tog(); } }; }); };
@@ -3160,22 +3169,22 @@ function renderAdminMembers(P, D){
     const v = sel || (match && match.id) || '';
     return `<option value="">${D.orgs.length?'Choose organisation…':'No organisations yet'}</option>${D.orgs.map(o=>`<option value="${o.id}" ${o.id===v?'selected':''}>${esc(o.name)}</option>`).join('')}${typed&&!match&&!sel?`<option value="__new">＋ Create “${esc(typed)}”</option>`:''}`; };
   P.innerHTML = `<section class="card asec" id="a-pend"><h2>Waiting for approval${pend.length?` <span class="pend-badge">${pend.length}</span>`:''}</h2>
-      <p class="sub">New members can’t play until you approve them. Choose their organisation — and add its logo if it doesn’t have one yet — then press Approve.</p>
+      <p class="sub">New members can’t play until you approve them. Choose their organisation — and change its logo if needed — then press Approve.</p>
       <div id="cloudPending">${!pend.length?'<p class="sub">No one is waiting for approval.</p>':`<div class="pend-rows">${pend.map(u=>`<div class="pr" data-u="${u.id}">
         <div><b>${esc(u.name)}</b><span>${esc(u.email)} · registered ${fmtD(u.created)}</span><span>Organisation they typed: <i>${esc(u.org||'—')}</i></span><span>Rejection rate: ${rrLabel(u.rejectionRate)}</span></div>
         <div class="pr-logo"></div>
         <div class="pr-act"><select class="f pr-org" aria-label="Organisation for ${esc(u.name)}">${opts(u.org_id,u.org)}</select>
-          <div class="row"><label class="btn ghost pr-up" hidden>⬆ <span>Add logo</span><input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden></label><button class="btn ghost pr-no">Reject</button><button class="btn pr-ok">Approve</button></div></div></div>`).join('')}</div>`}</div></section>
+          <div class="row"><label class="btn ghost pr-up" hidden>⬆ <span>Change logo</span><input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden></label><button class="btn ghost pr-no">Reject</button><button class="btn pr-ok">Approve</button></div></div></div>`).join('')}</div>`}</div></section>
     <section class="card asec"><h2>All members</h2><p class="sub">Change anyone’s organisation at any time — the change saves straight away and their logo updates the next time they open the game. Assign yourself to an organisation to see its logo too.</p>
-      <div class="tblwrap"><table class="rt mem"><thead><tr><th>Member</th><th>Registered</th><th>Organisation</th><th>Status</th><th></th></tr></thead><tbody>
-      ${others.map(u=>`<tr data-u="${u.id}"><td><b>${esc(u.name)}</b><small>${esc(u.email)}</small></td><td>${fmtD(u.created)}</td>
+      <div class="tblwrap"><table class="rt mem"><thead><tr><th>Member</th><th>Registered</th><th>Rejection rate</th><th>Organisation</th><th>Status</th><th></th></tr></thead><tbody>
+      ${others.map(u=>`<tr data-u="${u.id}"><td><b>${esc(u.name)}</b><small>${esc(u.email)}</small></td><td>${fmtD(u.created)}</td><td class="rrc">${rrLabel(u.rejectionRate)}</td>
         <td><div class="mem-org">${logoBox(u.orgObj,'xs')}<select class="f m-org" aria-label="Organisation for ${esc(u.name)}">${opts(u.org_id,'')}</select></div>${!u.org_id&&u.org?`<small class="sub">Typed: ${esc(u.org)}</small>`:''}</td>
         <td>${phasePill(u)}</td><td>${u.is_admin?'':u.status==='approved'?`<button class="link m-rev">Remove access</button>`:`<button class="link m-ok">Approve</button>`}</td></tr>`).join('')}
       </tbody></table></div></section>`;
   // pending rows
   P.querySelectorAll('.pr').forEach(r=>{ const uid=r.dataset.u, u=pend.find(x=>x.id===uid), sel=r.querySelector('.pr-org'), up=r.querySelector('.pr-up');
     const paint=()=>{ const o=D.orgById[sel.value]; r.querySelector('.pr-logo').innerHTML = sel.value ? logoBox(o||{name:u.org}, 'sm') : '';
-      up.hidden = !sel.value; up.querySelector('span').textContent = o && o.logo ? 'Change logo' : 'Add logo'; };
+      up.hidden = !sel.value; up.querySelector('span').textContent = 'Change logo'; };
     sel.onchange=paint; paint();
     const ensureOrg=async()=>{ let org=sel.value; if(!org) throw new Error('Choose an organisation first.');
       if(org==='__new'){ const o=await Cloud.addOrg(u.org.trim()); D.orgs.push(o); D.orgById[o.id]=o; sel.insertAdjacentHTML('beforeend',`<option value="${o.id}">${esc(o.name)}</option>`); sel.querySelector('[value="__new"]').remove(); sel.value=o.id; org=o.id; }
@@ -3202,7 +3211,7 @@ function renderAdminMembers(P, D){
 function renderAdminOrgs(P, D){
   const mem = id => D.profiles.filter(u=>u.org_id===id);
   P.innerHTML = `<section class="card asec"><h2>Add an organisation</h2>
-      <div class="org-add"><input class="f" id="orgNew" placeholder="Organisation name, e.g. KK Women’s and Children’s Hospital">
+      <div class="org-add"><input class="f" id="orgNew" placeholder="New organisation name">
         <label class="btn ghost" id="orgNewLogoL">⬆ <span>Logo (optional)</span><input type="file" id="orgNewLogo" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden></label>
         <button class="btn" id="orgAdd">Add organisation</button></div><div id="orgAddMsg"></div></section>
     <section class="card asec"><h2>Registered organisations <span class="sub">(${D.orgs.length})</span></h2>
@@ -3213,7 +3222,7 @@ function renderAdminOrgs(P, D){
           <div class="org-name"><h3>${esc(o.name)}</h3><button class="link or-ren">Rename</button></div>
           <div class="org-stats"><span><b>${ap.length}</b> approved</span><span><b>${pe.length}</b> pending</span><span><b>${done}</b> completed</span></div>
           <div class="org-mem">${m.length?m.slice(0,8).map(u=>`<span class="chip ${u.status}">${esc(u.name||u.email)}</span>`).join('')+(m.length>8?`<span class="chip">+${m.length-8} more</span>`:''):'<span class="sub">No members yet</span>'}</div>
-          <div class="row"><label class="btn ghost">⬆ ${o.logo?'Replace':'Upload'} logo<input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden></label>${o.logo?'<button class="btn ghost or-rm">Remove logo</button><button class="btn ghost or-pv" title="Show this logo in the Logo spot on your screen">Preview</button>':''}
+          <div class="row"><label class="btn ghost">⬆ Change logo<input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden></label>${o.logo?'<button class="btn ghost or-rm">Remove logo</button><button class="btn ghost or-pv" title="Show this logo in the Logo spot on your screen">Preview</button>':''}
             <button class="link or-del" ${m.length?`disabled title="Move its ${m.length} member${m.length>1?'s':''} to another organisation first"`:''}>Delete</button></div></article>`; }).join('')}</div>`}</section>`;
   const nl=document.getElementById('orgNewLogo'); nl.onchange=()=>{ document.querySelector('#orgNewLogoL span').textContent = nl.files[0] ? nl.files[0].name : 'Logo (optional)'; };
   const add=document.getElementById('orgAdd'); add.onclick=async()=>{ const n=document.getElementById('orgNew').value.trim(), box=document.getElementById('orgAddMsg'); if(!n) return alertIn(box,'Type the organisation’s name first.');
