@@ -1016,6 +1016,38 @@ body.slides-on{--side:calc((100vw - 920px) / 2 - 28px)}
   .pf-tp{font-size:clamp(11px,calc(var(--side) / 13),15px);line-height:1.25}
   .pf-logo{width:min(100%,150px)}
 }
+
+/* Perfect Spot: briefing, tracker, live guide */
+.ps-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.ps-top .link{font-size:14px}
+.ps-brief .psb-head{display:grid;grid-template-columns:96px 1fr;gap:14px;align-items:center;margin:4px 0 10px}
+.psb-steps{list-style:none;margin:10px 0 14px;padding:0;display:grid;gap:10px}
+.psb-steps li{display:grid;grid-template-columns:30px 56px 1fr;gap:12px;align-items:center;background:#fafafa;border:2px solid #f0f0f3;border-radius:16px;padding:10px 14px;font-size:15.5px}
+.psb-steps li b{display:block;font-size:16.5px}
+.psb-steps svg{width:46px;height:46px;justify-self:center}
+.psb-steps .n,.ps-track span{width:28px;height:28px;border-radius:50%;background:#111;color:#fff;display:grid;place-items:center;font-weight:800;font-size:14px}
+.psb-meter{position:relative;width:52px;height:14px;border:2px solid #111;border-radius:99px;background:linear-gradient(90deg,#f1d3d3 0 55%,#9be27a 55% 85%,#f1d3d3 85%);justify-self:center}
+.psb-meter i{position:absolute;left:68%;top:-4px;bottom:-4px;width:4px;background:#111;border-radius:2px}
+.psb-warn{display:flex;gap:12px;align-items:center;background:#fdecee;border-radius:16px;padding:12px 14px;font-size:15px}
+.psb-warn .heart{width:30px;height:28px;flex:none}
+.ps-track{list-style:none;padding:0;margin:10px 0 10px;display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.ps-track li{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#8a8a92;background:#f4f4f6;border-radius:12px;padding:6px 8px;line-height:1.15}
+.ps-track li span{flex:none;width:22px;height:22px;font-size:12px;background:#c9c9cf}
+.ps-track li em{font-style:normal;margin-left:auto;font-weight:900;color:#111}
+.ps-track li.done{color:#1f6b28;background:#eafbe3} .ps-track li.done span{background:#2e9e3a}
+.ps-track li.now{color:#111;background:#ffeb0f;box-shadow:0 0 0 2px #111} .ps-track li.now span{background:#111}
+.ps-guide{display:flex;gap:10px;align-items:baseline;background:#f3e8fb;border-left:5px solid #761aac;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:16px}
+.ps-guide .pg-step{flex:none;color:#761aac;text-transform:uppercase;font-size:12.5px;letter-spacing:.08em}
+.tool.cue{animation:cue 1.2s ease-in-out infinite}
+@keyframes cue{0%,100%{box-shadow:0 0 0 0 rgba(118,26,172,.55)}50%{box-shadow:0 0 0 8px rgba(118,26,172,0)}}
+.ps-c.cue circle:nth-child(2){animation:circCue 1.2s ease-in-out infinite}
+@keyframes circCue{50%{fill:#ffeb0f}}
+.ps-site{animation:site 1.6s ease-out infinite;transform-origin:96px 117px;transform-box:view-box}
+@keyframes site{0%{opacity:1;transform:scale(.6)}100%{opacity:0;transform:scale(1.6)}}
+.ps-meter.in-zone{box-shadow:0 0 0 3px #2e9e3a}
+.ps-hint{margin:12px 0 6px}
+@media (max-width:760px){.ps-track{grid-template-columns:1fr 1fr}.ps-track li:not(.now){display:none}.ps-track li.now{grid-column:1/-1}.psb-steps li{grid-template-columns:28px 44px 1fr}.ps-brief .psb-head{grid-template-columns:1fr}.psb-art{display:none}}
+@media (prefers-reduced-motion:reduce){.tool.cue,.ps-c.cue circle,.ps-site{animation:none}}
 </style>
 </head>
 <body>
@@ -2655,28 +2687,61 @@ function spotStrip(kind, n=3, seed=1, w=300){
 
 /* ---------- Game: Perfect Spot (Level 4) ---------- */
 function renderSpot(){
-  const N=3; let filled=Array(N).fill(null), wiped=false, drop=0, squeezed=false, holding=false, firstApply=true, picked=null, phase='fill', mistakes=0, dryTries=0, msg='';
+  const N=3; let filled=Array(N).fill(null), wiped=false, drop=0, squeezed=false, holding=false, firstApply=true, picked=null, phase='fill', mistakes=0, dryTries=0, msg='', briefed=false;
+  const STEPS=['Let the first drop form','Wipe it away','Grow a fresh drop','Apply to a circle','Dry the card'];
+  const stepNow = () => phase!=='fill' ? 4 : !wiped ? (drop<.12?0:1) : picked!==null ? 3 : drop<IDEAL[0] ? 2 : 3;
+  const GUIDE = [
+    'Press and <b>hold</b> the yellow <b>“Let a drop form”</b> button until a drop appears at the puncture site.',
+    'Tap <b>“Wipe away a drop”</b> — the first drop can contain tissue fluid, so it must be wiped off with gauze.',
+    'Press and <b>hold</b> again. Release when the marker is in the <b>green zone</b> — big enough to fill a circle, but before it falls.',
+    'The drop is ready. <b>Tap an empty circle</b> on the card, then choose how to touch the drop to the paper.',
+    'All 3 circles are filled. Choose how to <b>dry the card</b> before it goes to the laboratory.'];
   const IDEAL=[.72,1.12], FALL=1.32;
   let raf=null, last=0;
   const heelDrop = () => { if(drop<=.02) return ''; const s=.35+drop*.75; return `<g transform="translate(96,118) scale(${s.toFixed(3)})"><path d="M0,0 C0,0 -13,15 -13,24 a13,13 0 0 0 26,0 C13,15 0,0 0,0Z" fill="${squeezed?'#b45a5a':'#c0283a'}" stroke="#1b1b1b" stroke-width="2"/><path d="M-6,22 a6,6 0 0 0 4,6" fill="none" stroke="#fff" stroke-width="2" opacity=".8" stroke-linecap="round"/></g>`; };
   const scene = () => `<svg class="ps-scene" viewBox="0 0 360 250" xmlns="http://www.w3.org/2000/svg">
       <rect x="0" y="0" width="360" height="250" rx="18" fill="#fffbd6"/>
       <g transform="translate(150,72) scale(2.3)">${A.footSide()}</g>
-      <circle cx="96" cy="117" r="2.4" fill="#c0283a"/>
+      <circle class="ps-site" cx="96" cy="117" r="9" fill="none" stroke="#761aac" stroke-width="2"/><circle cx="96" cy="117" r="2.4" fill="#c0283a"/>
+      <g font-family="Lato,Arial" font-size="12" font-weight="800" fill="#761aac"><path d="M70,105 L88,113" stroke="#761aac" stroke-width="1.5"/><text x="20" y="102">Puncture site</text></g>
       <g id="psDrop">${heelDrop()}</g>
-      ${!wiped?`<g font-family="Lato,Arial" font-size="12" font-weight="800" fill="#761aac"><text x="236" y="34">Puncture made</text><text x="236" y="50" font-weight="400" fill="#3d3d42">first drop forming…</text></g>`:''}
+      <g font-family="Lato,Arial" font-size="12" font-weight="800"><text x="24" y="158" fill="#761aac">FILTER PAPER CARD</text><text x="336" y="158" text-anchor="end" fill="#1b1b1b">${filled.filter(Boolean).length}/3 filled</text></g>
       <g transform="translate(180,200)"><rect x="-160" y="-36" width="320" height="72" rx="8" fill="#fbf6ec" stroke="#1b1b1b" stroke-width="2"/>
         <rect x="-160" y="-36" width="320" height="12" rx="6" fill="#761aac"/>
-        ${filled.map((f,i)=>`<g class="ps-c ${picked===i?'sel':''} ${f?'done':''}" data-i="${i}" tabindex="0" role="button" aria-label="Circle ${i+1}${f?': '+SPOT_INFO[f].name:''}" transform="translate(${-90+i*90},6) scale(1.25)">
+        ${filled.map((f,i)=>`<g class="ps-c ${picked===i?'sel':''} ${f?'done':''} ${!f?'empty':''}" data-i="${i}" tabindex="0" role="button" aria-label="Circle ${i+1}${f?': '+SPOT_INFO[f].name:''}" transform="translate(${-90+i*90},6) scale(1.25)">
           <circle r="25" fill="transparent"/>${f?`<circle r="23" fill="#fff"/>`+photoSpot(f,(i+1)%5,-23,-23,46):`<circle r="20" fill="#fff" stroke="#761aac" stroke-width="1.4" stroke-dasharray="3 2"/>`}
           ${f?`<g transform="translate(16,-16) scale(.45)">${SPOT_INFO[f].ok?A.tick():A.cross()}</g>`:''}</g>`).join('')}
       </g></svg>`;
   const meter = () => { const pct=Math.min(drop/FALL,1)*100; return `<div class="ps-meter" aria-label="Drop size"><div class="z small"></div><div class="z ideal" style="left:${IDEAL[0]/FALL*100}%;width:${(IDEAL[1]-IDEAL[0])/FALL*100}%"></div><i style="left:${pct}%"></i></div>
-     <div class="ps-mlab"><span>Too small</span><span>Large drop ✓</span><span>Falls</span></div>`; };
+     <div class="ps-mlab"><span>Too small</span><span>Release here ✓</span><span>Falls off</span></div>`; };
+  const briefing = () => `<div class="card ps ps-brief"><span class="tag">Challenge · Perfect Spot</span>
+      <div class="psb-head"><div class="psb-art">${mascot('happy',84)}</div><div><h2>Your goal: three perfect blood spots</h2>
+      <p class="sub">The baby’s heel has already been pricked. Collect blood onto all <b>3 circles</b> of the filter paper card, then dry the card the right way.</p></div></div>
+      <ol class="psb-steps">
+        <li><span class="n">1</span><svg viewBox="-24 -26 48 48">${A.drop()}</svg><div><b>Let the first drop form</b>Press and hold the yellow button.</div></li>
+        <li><span class="n">2</span>${icon('gauze')}<div><b>Wipe it away</b>The first drop can contain tissue fluid.</div></li>
+        <li><span class="n">3</span><div class="psb-meter"><i></i></div><div><b>Grow a fresh drop</b>Hold until the marker is in the green zone — not too small, and don’t let it fall.</div></li>
+        <li><span class="n">4</span><svg viewBox="-26 -26 52 52"><circle r="20" fill="#fff" stroke="#761aac" stroke-width="2" stroke-dasharray="4 3"/></svg><div><b>Apply to a circle</b>Tap an empty circle, then choose how to touch the drop to the paper. Repeat for all 3.</div></li>
+        <li><span class="n">5</span>${icon('rack')}<div><b>Dry the card</b>Choose how to dry it before sending it to the lab.</div></li>
+      </ol>
+      <div class="psb-warn">${HEART(true)}<div><b>Watch out for shortcuts.</b> Squeezing the heel, pressing the paper or adding extra blood all spoil the sample. Each mistake shows up in the spot — and costs a life.</div></div>
+      <div class="actions"><button class="btn big-btn" id="psStart">Start the challenge <span class="arr">→</span></button></div></div>`;
+  const tracker = () => { const st=stepNow(), filledN=filled.filter(Boolean).length;
+    return `<ol class="ps-track" aria-label="Steps">${STEPS.map((t,i)=>{ const done = i<st || (i===3 && phase!=='fill'); return `<li class="${i===st?'now':''} ${done?'done':''}"><span>${done?'✓':i+1}</span>${t}${i===3?` <em>${filledN}/3</em>`:''}</li>`; }).join('')}</ol>`; };
+  const guide = () => `<div class="ps-guide" id="psGuide" role="status"><strong class="pg-step">Step ${stepNow()+1} of 5</strong><span>${GUIDE[stepNow()]}</span></div>`;
+  let lastStep=-1;
+  const updateGuide = () => { const st=stepNow(); if(st===lastStep) return; lastStep=st;
+    const g=document.getElementById('psGuide'); if(g) g.outerHTML=guide();
+    const t=document.querySelector('.ps-track'); if(t) t.outerHTML=tracker();
+    const cue=(id,on)=>{ const e=document.getElementById(id); if(e) e.classList.toggle('cue',on); };
+    cue('tHold', st===0||st===2); cue('tWipe', st===1);
+    document.querySelectorAll('.ps-c.empty').forEach(c=>c.classList.toggle('cue', st===3 && picked===null)); };
   const draw = () => {
-    $app.innerHTML = header() + progressBar() + `<div class="card ps"><span class="tag">Challenge · Perfect Spot</span>
+    if(!briefed){ $app.innerHTML = header() + progressBar() + briefing(); bindQuit(); document.getElementById('psStart').onclick=()=>{ briefed=true; draw(); }; return; }
+    lastStep=-1;
+    $app.innerHTML = header() + progressBar() + `<div class="card ps"><div class="ps-top"><span class="tag">Challenge · Perfect Spot</span><button class="link" id="psHelp">How to play</button></div>
       <h2>${phase==='dry'?'Now dry the card':'Fill all 3 circles with a perfect spot'}</h2>
-      <p class="sub">${phase==='dry'?'All circles are filled. How will you dry this card before it goes to the laboratory?':'The heel is already punctured. Manage the drop, then tap a circle to apply it. Every technique mistake shows up in the sample — and costs a life.'}</p>
+      ${tracker()}${guide()}
       <div class="ps-wrap"><div>${scene()}</div>
         <div class="ps-panel">${phase==='fill'?`${meter()}
           <div class="ps-tools">
@@ -2684,7 +2749,7 @@ function renderSpot(){
             <button class="tool hold" id="tHold"><svg viewBox="-24 -26 48 48">${A.drop()}</svg><span>Hold: let a drop form</span></button>
             <button class="tool warn" id="tSqueeze"><svg viewBox="-32 -34 64 68">${A.hand()}</svg><span>Squeeze the heel</span></button>
           </div>
-          <p class="ps-hint">${picked===null?'Tip: tap a circle to apply the drop.':`Circle ${picked+1} selected — how will you apply the drop?`}</p>
+          ${picked!==null?`<p class="ps-hint"><b>Circle ${picked+1} selected</b> — how will you touch the drop to the paper?</p>`:''}
           ${picked!==null?`<div class="ps-apply">
             <button class="opt" data-t="light"><span class="k">A</span><span>Let the drop touch the paper lightly, from one side only</span></button>
             <button class="opt" data-t="press"><span class="k">B</span><span>Press the paper firmly against the heel</span></button>
@@ -2695,20 +2760,22 @@ function renderSpot(){
             <button class="opt" data-d="dryer"><span class="k">B</span><span>Use a hair dryer to speed it up</span></button>
             <button class="opt" data-d="pack"><span class="k">C</span><span>Put it in the envelope straight away</span></button></div>`}
           <div id="fb">${msg}</div><div class="actions" id="act"></div></div></div></div>`;
-    bindQuit(); bind();
+    bindQuit(); bind(); updateGuide();
+    const hp=document.getElementById('psHelp'); if(hp) hp.onclick=()=>{ briefed=false; draw(); };
   };
   const say = (ok, title, body, kind) => { msg = `<div class="fb ${ok?'ok':'no'} m">${mascot(ok?'happy':'oops',52)}<div><strong>${title}${ok?'':' <span class="life-lost">−1 life</span>'}</strong>${body}${kind&&!ok?`<div class="ps-why"><b>${SPOT_INFO[kind].name}</b> — possible causes: ${SPOT_INFO[kind].causes.slice(0,3).join('; ')}.</div>`:''}</div></div>`; };
   const note = (t) => { msg = `<div class="fb">${t}</div>`; };
   const tick = (t) => { if(!holding) return; const dt=Math.min(.05,(t-last)/1000); last=t; drop+=dt*.55;
     if(drop>=FALL){ holding=false; drop=0; squeezed=false; note('💧 The drop got too big and fell off — no harm done. Let a new drop form, and apply it when it’s large but still hanging.'); draw(); return; }
     const d=document.getElementById('psDrop'); if(d) d.innerHTML=heelDrop(); const m=document.querySelector('.ps-meter i'); if(m) m.style.left=Math.min(drop/FALL,1)*100+'%';
+    const mt=document.querySelector('.ps-meter'); if(mt) mt.classList.toggle('in-zone', drop>=IDEAL[0] && drop<=IDEAL[1]); updateGuide();
     raf=requestAnimationFrame(tick); };
   const bind = () => {
     $app.querySelectorAll('.ps-c').forEach(c=>{ const go=()=>{ if(phase!=='fill') return; if(drop<.12){ note('No drop yet — hold <b>“Let a drop form”</b> first.'); picked=null; draw(); return; } picked=+c.dataset.i; draw(); };
       c.onclick=go; c.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); go(); } }; });
     const w=document.getElementById('tWipe'); if(w) w.onclick=()=>{ if(drop<.12){ note('There’s no drop to wipe yet.'); } else if(!wiped){ wiped=true; note('✓ First drop wiped away with sterile gauze — it may contain tissue fluid. Now let a fresh drop form.'); } else note('You wiped a good drop. Only the <b>first</b> drop needs wiping — let a new one form.'); drop=0; squeezed=false; picked=null; draw(); };
     const h=document.getElementById('tHold'); if(h){ const start=e=>{ e.preventDefault(); if(holding) return; holding=true; h.classList.add('on'); last=performance.now(); raf=requestAnimationFrame(tick); };
-      const stop=()=>{ if(!holding) return; holding=false; h.classList.remove('on'); cancelAnimationFrame(raf); };
+      const stop=()=>{ if(!holding) return; holding=false; h.classList.remove('on'); cancelAnimationFrame(raf); updateGuide(); };
       h.addEventListener('pointerdown',start); h.addEventListener('pointerup',stop); h.addEventListener('pointerleave',stop); h.addEventListener('pointercancel',stop);
       h.addEventListener('keydown',e=>{ if((e.key===' '||e.key==='Enter')&&!e.repeat) start(e); }); h.addEventListener('keyup',stop); h.oncontextmenu=e=>e.preventDefault(); }
     const sq=document.getElementById('tSqueeze'); if(sq) sq.onclick=()=>{ squeezed=true; drop=Math.min(FALL-.05,drop+.4); note('⚠️ You squeezed the heel. The drop grew fast… but squeezing pushes tissue fluid into the blood.'); draw(); };
