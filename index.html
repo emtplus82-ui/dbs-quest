@@ -1048,6 +1048,58 @@ body.slides-on{--side:calc((100vw - 920px) / 2 - 28px)}
 .ps-hint{margin:12px 0 6px}
 @media (max-width:760px){.ps-track{grid-template-columns:1fr 1fr}.ps-track li:not(.now){display:none}.ps-track li.now{grid-column:1/-1}.psb-steps li{grid-template-columns:28px 44px 1fr}.ps-brief .psb-head{grid-template-columns:1fr}.psb-art{display:none}}
 @media (prefers-reduced-motion:reduce){.tool.cue,.ps-c.cue circle,.ps-site{animation:none}}
+/* Admin: tabs, progress, members, organisations */
+.atabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px;background:#fff;border-radius:16px;padding:6px;box-shadow:0 2px 0 rgba(0,0,0,.04)}
+.atabs button{flex:1 1 auto;border:0;background:transparent;border-radius:12px;padding:10px 14px;font:800 15px Lato,Arial;color:#3d3d42;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.atabs button:hover{background:#f4f4f6} .atabs button.on{background:#111;color:#fff}
+.atabs .pend-badge{background:#e5484d;color:#fff}
+.schema-warn{margin-bottom:14px;line-height:1.5} .schema-warn code{background:#fff;padding:1px 5px;border-radius:5px}
+.tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:14px}
+.tile{border:0;text-align:left;background:#fff;border-radius:16px;padding:14px 16px;cursor:pointer;display:flex;flex-direction:column;gap:2px;border:2px solid transparent;font-family:Lato,Arial}
+.tile b{font:800 30px "Hanken Grotesk",Lato,Arial;line-height:1} .tile span{font-weight:700;font-size:14px;color:#3d3d42} .tile small{font-size:12.5px;color:#6b6b73}
+.tile.completed b{color:#1f7a2e} .tile.progress b{color:#b86a00} .tile.pending b{color:#c0283a}
+.tile.on,.tile:hover{border-color:#111}
+.pfilt{display:grid;grid-template-columns:1.4fr 1fr 1fr auto;gap:8px;align-items:center} .pfilt .f{margin:0}
+.rt td small{display:block;color:#6b6b73;font-size:12.5px}
+.rt.ptab th.lvh{text-align:center;width:52px}
+.rt td.lv,.lv-key .lv{text-align:center;font-weight:800}
+.lv small{display:block;font-size:11px;font-weight:700;letter-spacing:-1px}
+.lv.ok{background:#eafbe3;color:#1f6b28} .lv.try{background:#fff4dc;color:#8a5200} .lv.none{color:#b5b5bb}
+.lv-key .lv{display:inline-block;padding:1px 7px;border-radius:6px}
+.prow{cursor:pointer} .prow:hover td{background:#faf6fd} .prow.open td{background:#f3e8fb}
+.pdet td{background:#fbf9fd;padding:0!important}
+.pdet-in{padding:12px 14px} .pdet-meta{display:flex;flex-wrap:wrap;gap:8px 24px;margin-bottom:10px;font-size:14px} .pdet-meta b{display:block;font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:#761aac}
+.rt.sm{font-size:13.5px}
+.mini{height:6px;width:56px;background:#eee;border-radius:9px;overflow:hidden;margin-bottom:3px} .mini i{display:block;height:100%;background:#2e9e3a}
+.okc{color:#1f7a2e}
+.pill.mid{background:#fff4dc;color:#8a5200} .pill.grey{background:#efeff2;color:#55555c}
+.pr{grid-template-columns:1fr 150px auto!important;align-items:center}
+.pr-logo .plogo-prev{margin:0}
+.mem-org{display:flex;align-items:center;gap:8px} .mem-org .f{margin:0;min-width:180px}
+.plogo-prev.xs{height:36px;width:72px;padding:3px;font-size:11px;border-width:1.5px;flex:none} .plogo-prev.xs img{max-height:28px}
+.plogo-prev.lg{height:120px;font-size:22px} .plogo-prev.lg img{max-height:96px}
+.inline-err.ok{background:var(--ok-soft);color:var(--ok)}
+.org-add{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center} .org-add .f{margin:0}
+.org-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.org-card{display:flex!important;flex-direction:column;gap:10px;background:#fafafa;border:2px solid #f0f0f3;border-radius:18px;padding:14px}
+.org-name{display:flex;align-items:center;gap:8px;justify-content:space-between} .org-name h3{margin:0;font-size:18px} .org-name .f{margin:0}
+.org-stats{display:flex;gap:14px;font-size:13.5px;color:#55555c} .org-stats b{color:#111;font-size:16px}
+.org-mem{display:flex;flex-wrap:wrap;gap:5px;min-height:24px}
+.chip{font-size:12.5px;background:#fff;border:1.5px solid #e2e2e6;border-radius:99px;padding:2px 9px} .chip.pending{border-style:dashed;color:#8a3a12} .chip.rejected{text-decoration:line-through;color:#999}
+.org-card .row{margin-top:auto;align-items:center} .or-del[disabled]{opacity:.4;cursor:not-allowed}
+@media (max-width:900px){.tiles{grid-template-columns:repeat(2,1fr)}.tiles .tile:first-child{grid-column:1/-1}.pfilt{grid-template-columns:1fr 1fr}.pfilt #pq{grid-column:1/-1}.pr{grid-template-columns:1fr!important}.org-add{grid-template-columns:1fr}}
+
+select.f{width:100%;padding:12px 38px 12px 14px;border-radius:14px;border:2px solid #e4e4ea;font:inherit;font-size:15px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23111' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 14px center;appearance:none;-webkit-appearance:none;color:#111;cursor:pointer}
+select.f:focus,input.f:focus{outline:3px solid #ffeb0f;outline-offset:1px;border-color:#111}
+.pend-badge[hidden]{display:none!important}
+.plogo-prev.lg,.pr-logo .plogo-prev{width:100%;box-sizing:border-box}
+.mem-org select.f{padding:8px 34px 8px 12px;font-size:14px}
+.pr-act select.f{margin-bottom:8px}
+.rt.ptab thead th{position:static;background:#fff;border-bottom:2px solid #111}
+
+.mem td .inline-err{margin:4px 0 0;padding:2px 8px;border:0;border-radius:8px;font-size:12.5px;display:inline-block;box-shadow:none}
+.rt.ptab th,.rt.ptab td{padding:7px 6px} .rt.ptab th.lvh{width:44px}
+@media (max-width:900px){#pcsv{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -1106,6 +1158,7 @@ const Cloud = (() => {
   const toUser = p => p && ({id:p.id, email:p.email, name:p.name, org:p.org, org_id:p.org_id||null, status:p.status||'approved', is_admin:!!p.is_admin, created:p.created_at,
     rejectionRate: p.rejection_rate_band||p.rejection_rate_exact!=null ? {band:p.rejection_rate_band, exact:p.rejection_rate_exact, at:p.rejection_rate_at} : null});
   const nice = m => /invalid login/i.test(m) ? 'Incorrect email or password. Please try again.' : /already registered|already been registered/i.test(m) ? 'An account with this email already exists. Please sign in.' : /rate limit/i.test(m) ? 'Too many attempts — please wait a minute and try again.' : m;
+  const dbErr = e => new Error(/does not exist|could not find the function|schema cache/i.test(e.message||'') ? 'The database is missing an update. In Supabase → SQL Editor, run supabase/003_admin_security.sql, then try again.' : (e.message||String(e)));
   async function loadProfile(){
     const { data:{ user:u } } = await sb.auth.getUser(); if(!u){ user=null; return null; }
     let { data:p, error } = await sb.from('profiles').select('*').eq('id', u.id).maybeSingle();
@@ -1148,13 +1201,19 @@ const Cloud = (() => {
     async refresh(){ return loadProfile(); },
     async orgNames(){ const { data, error } = await sb.from('organisations').select('id,name').order('name'); if(error) throw error; return data||[]; },
     async orgsFull(){ const { data, error } = await sb.from('organisations').select('id,name,logo,created_at').order('name'); if(error) throw error; return data||[]; },
-    async addOrg(name){ const { data, error } = await sb.from('organisations').insert({ name }).select('id,name').single(); if(error) throw new Error(/duplicate/i.test(error.message)?'An organisation with that name already exists.':error.message); return data; },
-    async setOrgLogo(id, logo){ const { error } = await sb.from('organisations').update({ logo }).eq('id', id); if(error) throw error; if(user && user.org_id===id){ PARTNER_LOGO=logo||''; } },
-    async review(uid, status, org_id){ const { error } = await sb.rpc('review_member', { p_user:uid, p_status:status, p_org:org_id||null }); if(error) throw error; },
+    async addOrg(name){ const { data, error } = await sb.from('organisations').insert({ name }).select('id,name,logo').single(); if(error) throw new Error(/duplicate/i.test(error.message)?'An organisation with that name already exists.':dbErr(error).message); return data; },
+    async setOrgLogo(id, logo){ const { data, error } = await sb.from('organisations').update({ logo }).eq('id', id).select('id,logo'); if(error) throw dbErr(error);
+      if(!data || !data.length) throw new Error('The logo was not saved. Check that your account is an admin and that update 003 has been run in Supabase.');
+      if((data[0].logo||null)!==(logo||null)) throw new Error('The database did not keep the logo — it may be too large. Try a smaller image.');
+      if(user && user.org_id===id){ PARTNER_LOGO=logo||''; } },
+    async renameOrg(id, name){ const { data, error } = await sb.from('organisations').update({ name }).eq('id', id).select('id'); if(error) throw new Error(/duplicate/i.test(error.message)?'An organisation with that name already exists.':dbErr(error).message); if(!data||!data.length) throw new Error('Not saved — admin rights are needed.'); },
+    async deleteOrg(id){ const { error } = await sb.from('organisations').delete().eq('id', id); if(error) throw dbErr(error); },
+    async setMemberOrg(uid, org_id){ const { error } = await sb.rpc('set_member_org', { p_user:uid, p_org:org_id||null }); if(error) throw dbErr(error); if(user && uid===user.id) await loadProfile(); },
+    async review(uid, status, org_id){ const { error } = await sb.rpc('review_member', { p_user:uid, p_status:status, p_org:org_id||null }); if(error) throw dbErr(error); if(user && uid===user.id) await loadProfile(); },
     async setSetting(key, value){ const { error } = await sb.from('app_settings').upsert({ key, value, updated_at:new Date().toISOString() }); if(error) throw error; },
     async adminData(){
       const [p, pr, at] = await Promise.all([ sb.from('profiles').select('*').order('created_at',{ascending:false}),
-        sb.from('progress').select('user_id,state,updated_at'), sb.from('attempts').select('*').order('played_at',{ascending:false}).limit(500) ]);
+        sb.from('progress').select('user_id,state,updated_at'), sb.from('attempts').select('*').order('played_at',{ascending:false}).limit(5000) ]);
       if(p.error) throw p.error; return { profiles:(p.data||[]).map(toUser), progress:pr.data||[], attempts:at.data||[] };
     }
   };
@@ -1899,19 +1958,24 @@ function printCover(){
       <div class="pg">${donut([{v:yn,c:'#0f6e6e'},{v:mc,c:'#9cc3c3'}],'Format')}<b>Question format</b><small>${yn} two-choice · ${mc} multiple-choice</small></div>
       <div class="pg">${donut([{v:req,c:'#b34700'},{v:KIT.length-req,c:'#e3a08c'}],'Kit Check')}<b>Kit Check items</b><small>${req} required · ${KIT.length-req} distractors</small></div></div>`;
 }
-function showAdmin(){
+let adminTab = 'progress';
+const ADMIN_TABS = [['progress','Progress'],['members','Members'],['orgs','Organisations'],['content','Questions & content']];
+function adminTabs(){ return `<nav class="atabs no-print" role="tablist">${ADMIN_TABS.map(([k,t])=>`<button role="tab" class="${adminTab===k?'on':''}" aria-selected="${adminTab===k}" data-tab="${k}">${t}${k==='members'?' <span class="pend-badge" id="pendCount" hidden></span>':''}</button>`).join('')}</nav>`; }
+function bindAdminTabs(){ $app.querySelectorAll('.atabs [data-tab]').forEach(b=>b.onclick=()=>showAdmin(b.dataset.tab)); }
+function showAdmin(tab){
+  if(typeof tab==='string') adminTab=tab;
   if(!Admin.on) return showAdminLogin();
+  if(Cloud.on && adminTab!=='content') return showCloudAdmin();
   const att = (state.attempts||[]).slice().reverse();
   const req = KIT.filter(i=>i.need), dis = KIT.filter(i=>!i.need);
   const ranks = [...new Set(SEQUENCE.map(s=>s.r))];
   $app.innerHTML = header() + `
   <div class="card admin-top"><div><span class="tag">Administrator</span><h2>Content review</h2>
-    <p class="sub" style="margin:0">${Object.keys(MCQ).length} questions · 3 challenges · pass mark ${PASS_MARK}%</p></div>
+    <p class="sub" style="margin:0">${Object.keys(MCQ).length} questions · 5 challenges · pass mark ${PASS_MARK}%</p></div>
     <div class="row no-print"><button class="btn ghost" id="pr">🖨 Print / save PDF</button><button class="btn ghost" id="so">Sign out</button><button class="btn" id="ex">Exit admin</button></div></div>
+  ${Cloud.on?adminTabs():''}
   ${printCover()}
-  <nav class="anav no-print">${Cloud.on?'<a href="#a-pend">Approvals</a>':''}<a href="#a-prev">Preview</a><a href="#a-q">Question bank</a><a href="#a-ch">Challenges</a><a href="#a-res">Results</a></nav>
-  ${Cloud.on?`<section class="card asec no-print" id="a-pend"><h2>Pending approvals <span class="pend-badge" id="pendCount" hidden></span></h2><p class="sub">New members can’t play until an admin approves them and assigns their organisation.</p><div id="cloudPending"><p class="sub">Loading…</p></div></section>
-  <section class="card asec no-print"><h2>Organisations &amp; logos</h2><p class="sub">Each organisation’s logo appears in the “Logo” spot for its approved members.</p><div id="cloudOrgs"><p class="sub">Loading…</p></div></section>`:''}
+  <nav class="anav no-print"><a href="#a-prev">Preview</a><a href="#a-q">Question bank</a><a href="#a-ch">Challenges</a>${Cloud.on?'':'<a href="#a-res-local">Results</a>'}</nav>
 
   <section id="a-prev" class="card asec no-print"><h2>Preview any level or challenge</h2>
     <p class="sub">Plays exactly as trainees see it. Nothing is locked and nothing is saved to anyone’s progress.</p>
@@ -1954,14 +2018,13 @@ function showAdmin(){
     <ol class="seqrev">${ranks.map(r=>{const g=SEQUENCE.filter(s=>s.r===r);return `<li><span class="pos">${r}</span><div>${g.map(s=>esc(s.t)).join('<br><span class="either">— or, in either order —</span><br>')}</div></li>`}).join('')}</ol>
   </div></section>
 
-  <section class="card asec no-print"><h2>${Cloud.on?'All trainees':'Accounts on this device'}</h2>
+  <section class="card asec no-print" ${Cloud.on?'hidden':''}><h2>Accounts on this device</h2>
     ${Cloud.on?'<div id="cloudAcc"><p class="sub">Loading trainees…</p></div>':(()=>{ const a=Object.values(Accounts.all()); if(!a.length) return '<p class="sub">No accounts registered in this browser yet.</p>';
       return `<div class="tblwrap"><table class="rt"><thead><tr><th>Name</th><th>Organisation</th><th>Email ID</th><th>Registered</th><th>Rejection rate (at sign-up)</th><th>Levels cleared</th><th></th></tr></thead><tbody>${a.map(u=>{ let st={}; try{ st=JSON.parse(localStorage.getItem('dbs-quest-progress-v2:'+u.email)||'{}'); }catch(e){}
         const c=LEVELS.filter(l=>st.levels&&st.levels[l.id]&&st.levels[l.id].passed).length;
         return `<tr><td>${esc(u.name)}</td><td>${esc(u.org)}</td><td>${esc(u.email)}</td><td>${new Date(u.created).toLocaleDateString()}</td><td>${rrLabel(u.rejectionRate)}</td><td>${c}/${NL}</td><td><button class="link" data-del="${esc(u.email)}">Remove</button></td></tr>`; }).join('')}</tbody></table></div>
         <p class="sub" style="margin-top:8px">Removing an account deletes its progress on this device. Use this when someone forgets their password.</p>`; })()}
   </section>
-  ${Cloud.on?`<section id="a-res" class="card asec">${pHero('Results','All trainees')}<h2>Results — all trainees</h2><div id="cloudRes"><p class="sub">Loading results…</p></div></section>`:''}
   <section id="a-res-local" class="card asec" ${Cloud.on?'hidden':''}>${pHero('Results on this device','Attempts saved in this browser')}<h2>Results on this device</h2>
     <p class="sub">Shows attempts saved in this browser only${state.player?` (signed in: <b>${esc(state.player.name)}</b> · ${esc(state.player.org||'')} · ${esc(state.player.email||'')})`:''}. Results across all staff will be available once the app moves to the cloud.</p>
     ${att.length?`<div class="tblwrap"><table class="rt"><thead><tr><th>Date</th><th>Level</th><th>Questions</th><th>Challenge</th><th>Overall</th><th>Result</th><th>Time</th></tr></thead><tbody>
@@ -1983,7 +2046,7 @@ function showAdmin(){
         c.getContext('2d').drawImage(im,0,0,c.width,c.height); setPartnerLogo(c.toDataURL('image/png')); showAdmin(); };
       im.onerror=()=>{ msg.innerHTML='<div class="fb no">Couldn’t read that image.</div>'; }; im.src=url; };
     rd.readAsDataURL(f); };
-  if(Cloud.on){ fillCloudAdmin(); fillCloudOrgs(); }
+  bindAdminTabs();
   document.getElementById('so').onclick = async () => { if(Cloud.on){ await Accounts.signOut(); state=Store.load(); showWelcome(); return; } Admin.signOut(); home(); };
   document.getElementById('ex').onclick = home;
   $app.querySelectorAll('[data-pl]').forEach(b=>b.onclick=()=>startLevel(+b.dataset.pl,{preview:true}));
@@ -2984,54 +3047,189 @@ function readLogoFile(f){ return new Promise((res,rej)=>{ if(f.size>5e6) return 
     const im=new Image(); im.onload=()=>{ const k=Math.min(1,600/im.width,200/im.height), c=document.createElement('canvas'); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k); c.getContext('2d').drawImage(im,0,0,c.width,c.height); res(c.toDataURL('image/png')); };
     im.onerror=()=>rej(new Error('Couldn’t read that image.')); im.src=url; };
   rd.readAsDataURL(f); }); }
-async function fillCloudOrgs(){
-  const P=document.getElementById('cloudPending'), O=document.getElementById('cloudOrgs'); if(!P && !O) return;
-  try{
-    const [orgs, d] = await Promise.all([Cloud.orgsFull(), Cloud.adminData()]);
-    const opts = sel => orgs.map(o=>`<option value="${o.id}" ${o.id===sel?'selected':''}>${esc(o.name)}</option>`).join('');
-    const pend = d.profiles.filter(u=>u.status==='pending' && !u.is_admin);
-    if(P){ P.innerHTML = !pend.length ? '<p class="sub">No one is waiting for approval.</p>' :
-      `<div class="pend-rows">${pend.map(u=>{ const match=orgs.find(o=>o.id===u.org_id) || orgs.find(o=>o.name.trim().toLowerCase()===(u.org||'').trim().toLowerCase());
-        return `<div class="pr" data-u="${u.id}"><div><b>${esc(u.name)}</b><span>${esc(u.email)} · registered ${u.created?new Date(u.created).toLocaleDateString():''}</span><span>Typed organisation: <i>${esc(u.org||'—')}</i></span></div>
-          <div class="pr-act"><select class="f pr-org" aria-label="Organisation for ${esc(u.name)}"><option value="">${orgs.length?'Choose organisation…':'No organisations yet'}</option>${opts(match&&match.id)}${u.org&&!match?`<option value="__new">＋ Create “${esc(u.org)}”</option>`:''}</select>
-          <div class="row"><button class="btn ghost pr-no">Reject</button><button class="btn pr-ok">Approve</button></div></div></div>`; }).join('')}</div>`;
-      P.querySelectorAll('.pr').forEach(r=>{ const uid=r.dataset.u, u=pend.find(x=>x.id===uid), sel=r.querySelector('.pr-org');
-        const go=async st=>{ r.querySelectorAll('button,select').forEach(b=>b.disabled=true);
-          try{ let org=sel.value; if(st==='approved'){ if(!org) throw new Error('Choose an organisation first.'); if(org==='__new'){ org=(await Cloud.addOrg(u.org.trim())).id; } }
-            await Cloud.review(uid, st, org&&org!=='__new'?org:null); showAdmin(); }
-          catch(e){ r.querySelectorAll('button,select').forEach(b=>b.disabled=false); alertIn(r, e.message); } };
-        r.querySelector('.pr-ok').onclick=()=>go('approved'); r.querySelector('.pr-no').onclick=()=>go('rejected'); }); }
-    if(O){ const count=id=>d.profiles.filter(u=>u.org_id===id && u.status==='approved').length;
-      O.innerHTML = `<div class="org-add"><input class="f" id="orgNew" placeholder="New organisation name, e.g. KK Women’s and Children’s Hospital"><button class="btn" id="orgAdd">Add organisation</button></div>
-        ${!orgs.length?'<p class="sub">No organisations yet. Add one above, then upload its logo.</p>':`<div class="org-rows">${orgs.map(o=>`<div class="or" data-o="${o.id}"><div class="plogo-prev sm">${o.logo?`<img src="${o.logo}" alt="${esc(o.name)} logo">`:'<span>Logo</span>'}</div>
-          <div><b>${esc(o.name)}</b><span>${count(o.id)} approved member${count(o.id)===1?'':'s'}</span></div>
-          <div class="row"><label class="btn ghost">⬆ ${o.logo?'Replace':'Upload'} logo<input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden></label>${o.logo?'<button class="btn ghost or-rm">Remove logo</button>':''}</div></div>`).join('')}</div>`}`;
-      const add=document.getElementById('orgAdd'); add.onclick=async()=>{ const n=document.getElementById('orgNew').value.trim(); if(!n) return; add.disabled=true; try{ await Cloud.addOrg(n); showAdmin(); }catch(e){ add.disabled=false; alertIn(O.querySelector('.org-add'), e.message); } };
-      O.querySelectorAll('.or').forEach(r=>{ const id=r.dataset.o;
-        r.querySelector('input[type=file]').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; try{ const url=await readLogoFile(f); await Cloud.setOrgLogo(id,url); refreshPartnerLogo(); showAdmin(); }catch(x){ alertIn(r, x.message); } };
-        const rm=r.querySelector('.or-rm'); if(rm) rm.onclick=async()=>{ try{ await Cloud.setOrgLogo(id,null); refreshPartnerLogo(); showAdmin(); }catch(x){ alertIn(r, x.message); } }; }); }
-    const badge=document.getElementById('pendCount'); if(badge){ badge.textContent=pend.length; badge.hidden=!pend.length; }
-  }catch(e){ if(P) P.innerHTML=`<div class="fb no">Couldn’t load approvals: ${esc(e.message||String(e))}</div>`; if(O) O.innerHTML=''; }
-}
-function alertIn(el, msg){ let m=el.querySelector('.inline-err'); if(!m){ m=document.createElement('div'); m.className='inline-err fb no'; el.appendChild(m); } m.textContent=msg; }
+function alertIn(el, msg, ok){ let m=el.querySelector(':scope > .inline-err'); if(!m){ m=document.createElement('div'); m.className='inline-err fb'; el.appendChild(m); } m.classList.toggle('ok',!!ok); m.classList.toggle('no',!ok); m.textContent=msg; }
 
-/* ---------- Cloud admin tables ---------- */
-async function fillCloudAdmin(){
-  const A=document.getElementById('cloudAcc'), R=document.getElementById('cloudRes');
-  try{
-    const d=await Cloud.adminData(); let orgMap={}; try{ orgMap=Object.fromEntries((await Cloud.orgsFull()).map(o=>[o.id,o.name])); }catch(e){}
-    d.profiles.forEach(u=>{ if(u.org_id && orgMap[u.org_id]) u.org=orgMap[u.org_id]; });
-    const prog=Object.fromEntries(d.progress.map(x=>[x.user_id,x.state||{}])), byId=Object.fromEntries(d.profiles.map(u=>[u.id,u]));
-    if(A) A.innerHTML = !d.profiles.length ? '<p class="sub">No trainees yet.</p>' : `<p class="sub">${d.profiles.length} account${d.profiles.length>1?'s':''}. To remove an account or reset access, use Authentication → Users in the Supabase dashboard.</p>
-      <div class="tblwrap"><table class="rt"><thead><tr><th>Name</th><th>Organisation</th><th>Email ID</th><th>Registered</th><th>Rejection rate (at sign-up)</th><th>Levels cleared</th><th>Status</th></tr></thead><tbody>${d.profiles.map(u=>{ const st=prog[u.id]||{}; const c=LEVELS.filter(l=>st.levels&&st.levels[l.id]&&st.levels[l.id].passed).length;
-        return `<tr><td>${esc(u.name)}</td><td>${esc(u.org)}</td><td>${esc(u.email)}</td><td>${u.created?new Date(u.created).toLocaleDateString():''}</td><td>${rrLabel(u.rejectionRate)}</td><td>${c}/${NL}</td><td>${u.is_admin?'<span class="pill ok">Admin</span>':u.status==='approved'?'Approved':u.status==='rejected'?'<span class="pill no">Rejected</span>':'<span class="pill no">Pending</span>'}</td></tr>`; }).join('')}</tbody></table></div>`;
-    if(R){ const at=d.attempts;
-      const miss={}; at.forEach(a=>(a.answers||[]).forEach(x=>{ if(!x.ok) miss[x.id]=(miss[x.id]||0)+1; })); const top=Object.entries(miss).filter(([id])=>MCQ[id]).sort((a,b)=>b[1]-a[1]).slice(0,5);
-      R.innerHTML = !at.length ? '<p class="sub">No attempts yet.</p>' : `<div class="tblwrap"><table class="rt"><thead><tr><th>Date</th><th>Trainee</th><th>Organisation</th><th>Level</th><th>Questions</th><th>Challenge</th><th>Overall</th><th>Result</th><th>Time</th></tr></thead><tbody>
-        ${at.slice(0,200).map(a=>{ const u=byId[a.user_id]||{}; return `<tr><td>${new Date(a.played_at).toLocaleString()}</td><td>${esc(u.name||'')}</td><td>${esc(u.org||'')}</td><td>${a.level}</td><td>${a.mcq}%</td><td>${LEVELS[a.level-1]&&gameOf(LEVELS[a.level-1])?a.game+'%':'—'}</td><td><b>${a.overall}%</b></td><td>${a.passed?'<span class="pill ok">Cleared</span>':'<span class="pill no">Not yet</span>'}</td><td>${Math.floor((a.seconds||0)/60)}m ${(a.seconds||0)%60}s</td></tr>`; }).join('')}</tbody></table></div>
-        ${top.length?`<h3 style="margin-top:18px">Most-missed questions (all trainees)</h3><ul class="list">${top.map(([id,c])=>`<li><b>${esc(MCQ[id].q)}</b>Missed ${c} time${c>1?'s':''}</li>`).join('')}</ul>`:''}`; }
-  }catch(e){ if(A) A.innerHTML=`<div class="fb no">Couldn’t load trainees: ${esc(e.message||String(e))}</div>`; if(R) R.innerHTML=''; }
+/* ---------- Cloud admin: data ---------- */
+async function loadAdmin(){
+  const d = await Cloud.adminData();
+  let orgs = [], schemaErr = null;
+  try{ orgs = await Cloud.orgsFull(); }catch(e){ schemaErr = e; }
+  const orgById = Object.fromEntries(orgs.map(o=>[o.id,o]));
+  const prog = Object.fromEntries(d.progress.map(x=>[x.user_id,x]));
+  const att = {}; d.attempts.forEach(a=>(att[a.user_id]=att[a.user_id]||[]).push(a));
+  d.profiles.forEach(u=>{
+    u.orgObj = orgById[u.org_id] || null; u.orgLabel = u.orgObj ? u.orgObj.name : '';
+    const p = prog[u.id]; u.st = (p && p.state) || {}; u.att = att[u.id] || [];
+    const lv = u.st.levels || {};
+    u.cleared = LEVELS.filter(l=>lv[l.id] && lv[l.id].passed).length;
+    const dates = [p && p.updated_at, u.att[0] && u.att[0].played_at, ...Object.values(lv).map(x=>x && x.lastPlayed)].filter(Boolean).sort();
+    u.last = dates.length ? dates[dates.length-1] : null;
+    u.completed = (u.st.certificate && u.st.certificate.issued) || (u.cleared===NL ? (u.last||true) : null);
+    u.certId = u.st.certificate && u.st.certificate.id || '';
+    u.played = u.att.length || Object.values(lv).some(x=>x && x.attempts);
+    u.phase = u.is_admin ? 'admin' : u.status==='pending' ? 'pending' : u.status==='rejected' ? 'rejected' : u.completed ? 'completed' : u.played ? 'progress' : 'notstarted';
+  });
+  return { orgs, orgById, profiles:d.profiles, attempts:d.attempts, schemaErr };
 }
+const PHASE = { completed:['ok','🏅 Completed'], progress:['mid','In progress'], notstarted:['grey','Not started'], pending:['no','Awaiting approval'], rejected:['no','Access removed'], admin:['ok','Admin'] };
+const phasePill = u => `<span class="pill ${PHASE[u.phase][0]}">${PHASE[u.phase][1]}</span>`;
+const fmtD = d => d && d!==true ? new Date(d).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}) : '';
+const logoBox = (o, cls='') => `<div class="plogo-prev ${cls}">${o && o.logo ? `<img src="${o.logo}" alt="${esc(o.name)} logo">` : '<span>Logo</span>'}</div>`;
+
+/* ---------- Cloud admin: shell ---------- */
+async function showCloudAdmin(){
+  const T = { progress:['Trainee progress','Where every trainee is up to, and who has completed the game.'],
+              members:['Members & approvals','Approve new sign-ups and assign each member to an organisation.'],
+              orgs:['Organisations & logos','Every registered organisation and the logo its members see.'] }[adminTab];
+  $app.innerHTML = header() + `<div class="card admin-top"><div><span class="tag">Administrator</span><h2>${T[0]}</h2><p class="sub" style="margin:0">${T[1]}</p></div>
+    <div class="row no-print"><button class="btn ghost" id="rf">↻ Refresh</button><button class="btn ghost" id="so">Sign out</button><button class="btn" id="ex">Exit admin</button></div></div>
+    ${adminTabs()}<div id="admBody"><div class="card"><p class="sub">Loading from the database…</p></div></div>`;
+  bindAdminTabs();
+  document.getElementById('rf').onclick = () => showCloudAdmin();
+  document.getElementById('so').onclick = async () => { await Accounts.signOut(); state=Store.load(); showWelcome(); };
+  document.getElementById('ex').onclick = home;
+  const tab = adminTab; let D;
+  try{ D = await loadAdmin(); }catch(e){ const B=document.getElementById('admBody'); if(B) B.innerHTML=`<div class="card"><div class="fb no">Couldn’t load from the database: ${esc(e.message||String(e))}</div></div>`; return; }
+  const B = document.getElementById('admBody'); if(!B || adminTab!==tab) return;
+  const pend = D.profiles.filter(u=>u.status==='pending' && !u.is_admin).length;
+  const badge = document.getElementById('pendCount'); if(badge){ badge.textContent=pend; badge.hidden=!pend; }
+  const warn = D.schemaErr ? `<div class="card fb no schema-warn"><b>Database update needed.</b> Organisations and logos can’t be saved yet. In Supabase, open <b>SQL Editor → New query</b>, paste the file <code>supabase/003_admin_security.sql</code> and press <b>Run</b>, then refresh this page.<br><small>${esc(D.schemaErr.message||'')}</small></div>` : '';
+  B.innerHTML = warn + '<div id="admTab"></div>';
+  const P = document.getElementById('admTab');
+  ({ progress:renderAdminProgress, members:renderAdminMembers, orgs:renderAdminOrgs })[tab](P, D);
+}
+
+/* ---------- Progress ---------- */
+function renderAdminProgress(P, D){
+  const ppl = D.profiles.filter(u=>!u.is_admin);
+  const n = k => ppl.filter(u=>u.phase===k).length;
+  const active = ppl.filter(u=>u.status==='approved').length;
+  const tile = (k,num,lab,sub) => `<button class="tile ${k}" data-f="${k}"><b>${num}</b><span>${lab}</span>${sub?`<small>${sub}</small>`:''}</button>`;
+  P.innerHTML = `<div class="tiles">
+      ${tile('all', ppl.length, 'Registered', `${active} approved`)}
+      ${tile('completed', n('completed'), 'Completed the game', active?Math.round(n('completed')/active*100)+'% of approved':'')}
+      ${tile('progress', n('progress'), 'In progress')}
+      ${tile('notstarted', n('notstarted'), 'Not started')}
+      ${tile('pending', n('pending'), 'Awaiting approval')}</div>
+    <section class="card asec"><div class="pfilt">
+      <input class="f" id="pq" type="search" placeholder="Search name or email…">
+      <select class="f" id="po"><option value="">All organisations</option>${D.orgs.map(o=>`<option value="${o.id}">${esc(o.name)}</option>`).join('')}<option value="__none">No organisation yet</option></select>
+      <select class="f" id="ps"><option value="all">Everyone</option><option value="completed">Completed</option><option value="progress">In progress</option><option value="notstarted">Not started</option><option value="pending">Awaiting approval</option><option value="rejected">Access removed</option></select>
+      <button class="btn ghost" id="pcsv">⬇ Download CSV</button></div>
+      <p class="sub" id="pcount"></p>
+      <div class="tblwrap"><table class="rt ptab"><thead><tr><th>Trainee</th><th>Organisation</th><th>Status</th>${LEVELS.map(l=>`<th class="lvh" title="${esc(l.title)}">L${l.id}</th>`).join('')}<th>Cleared</th><th>Completed on</th><th>Last active</th></tr></thead><tbody id="pbody"></tbody></table></div>
+      <p class="sub lv-key"><span class="lv ok">✓</span> cleared (★ = best stars) &nbsp; <span class="lv try">2×</span> tried, not cleared yet (last score) &nbsp; <span class="lv none">—</span> not played. Click a trainee to see every attempt.</p></section>
+    <section class="card asec" id="pmiss"></section>`;
+  const lvCell = (u,l) => { const s=u.st.levels && u.st.levels[l.id];
+    if(!s || !s.attempts) return '<td class="lv none">—</td>';
+    return s.passed ? `<td class="lv ok" title="Cleared · best ${s.best}% · ${s.attempts} attempt${s.attempts>1?'s':''}">✓<small>${'★'.repeat(s.bestStars||0)}</small></td>`
+                    : `<td class="lv try" title="Not cleared yet · last score ${s.lastScore}% · ${s.attempts} attempt${s.attempts>1?'s':''}">${s.attempts}×<small>${s.lastScore}%</small></td>`; };
+  const detail = u => `<tr class="pdet"><td colspan="${6+NL}"><div class="pdet-in">
+      <div class="pdet-meta"><span><b>Email ID</b>${esc(u.email)}</span><span><b>Registered</b>${fmtD(u.created)}</span><span><b>Rejection rate (at sign-up)</b>${rrLabel(u.rejectionRate)}</span>${u.certId?`<span><b>Certificate</b>${esc(u.certId)}</span>`:''}</div>
+      ${u.att.length ? `<table class="rt sm"><thead><tr><th>Date</th><th>Level</th><th>Questions</th><th>Challenge</th><th>Overall</th><th>Result</th><th>Time</th></tr></thead><tbody>${u.att.map(a=>`<tr><td>${new Date(a.played_at).toLocaleString()}</td><td>${a.level}</td><td>${a.mcq}%</td><td>${LEVELS[a.level-1]&&gameOf(LEVELS[a.level-1])?a.game+'%':'—'}</td><td><b>${a.overall}%</b></td><td>${a.passed?'<span class="pill ok">Cleared</span>':'<span class="pill no">Not yet</span>'}</td><td>${Math.floor((a.seconds||0)/60)}m ${(a.seconds||0)%60}s</td></tr>`).join('')}</tbody></table>` : '<p class="sub">No attempts yet.</p>'}
+    </div></td></tr>`;
+  const filt = () => { const q=document.getElementById('pq').value.trim().toLowerCase(), o=document.getElementById('po').value, st=document.getElementById('ps').value;
+    return ppl.filter(u => (!q || (u.name+' '+u.email).toLowerCase().includes(q)) && (!o || (o==='__none' ? !u.org_id : u.org_id===o)) && (st==='all' || u.phase===st)); };
+  const draw = () => { const list=filt(), tb=document.getElementById('pbody');
+    document.getElementById('pcount').textContent = `Showing ${list.length} of ${ppl.length} trainee${ppl.length===1?'':'s'}`;
+    document.querySelectorAll('.tile').forEach(t=>t.classList.toggle('on', t.dataset.f===document.getElementById('ps').value));
+    tb.innerHTML = !list.length ? `<tr><td colspan="${6+NL}" class="sub">No trainees match.</td></tr>` : list.map(u=>`<tr class="prow" data-u="${u.id}" tabindex="0"><td><b>${esc(u.name)}</b><small>${esc(u.email)}</small></td><td>${u.orgLabel?esc(u.orgLabel):`<span class="sub">${u.org?esc(u.org)+' (typed)':'—'}</span>`}</td><td>${phasePill(u)}</td>${LEVELS.map(l=>lvCell(u,l)).join('')}
+      <td><div class="mini"><i style="width:${u.cleared/NL*100}%"></i></div>${u.cleared}/${NL}</td><td>${u.completed?`<b class="okc">${fmtD(u.completed)||'Yes'}</b>`:'—'}</td><td>${fmtD(u.last)||'—'}</td></tr>`).join('');
+    tb.querySelectorAll('.prow').forEach(r=>{ const tog=()=>{ const nx=r.nextElementSibling; if(nx && nx.classList.contains('pdet')){ nx.remove(); r.classList.remove('open'); return; } r.insertAdjacentHTML('afterend', detail(ppl.find(u=>u.id===r.dataset.u))); r.classList.add('open'); };
+      r.onclick=tog; r.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); tog(); } }; }); };
+  ['pq','po','ps'].forEach(id=>document.getElementById(id).oninput=draw);
+  P.querySelectorAll('.tile').forEach(t=>t.onclick=()=>{ document.getElementById('ps').value=t.dataset.f; draw(); });
+  document.getElementById('pcsv').onclick = () => {
+    const rows=[['Name','Email ID','Organisation','Status','Registered','Rejection rate (at sign-up)',...LEVELS.map(l=>`Level ${l.id}`),'Levels cleared','Completed the game','Completed on','Certificate ID','Last active']];
+    filt().forEach(u=>rows.push([u.name,u.email,u.orgLabel||u.org||'',PHASE[u.phase][1].replace('🏅 ',''),fmtD(u.created),rrLabel(u.rejectionRate).replace(/<[^>]+>/g,''),
+      ...LEVELS.map(l=>{ const s=u.st.levels&&u.st.levels[l.id]; return !s||!s.attempts?'Not played':s.passed?`Cleared (${s.bestStars||0} stars, best ${s.best}%)`:`Not yet (${s.attempts} tries, last ${s.lastScore}%)`; }),
+      `${u.cleared}/${NL}`, u.completed?'Yes':'No', fmtD(u.completed), u.certId, fmtD(u.last)]));
+    const csv=rows.map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\r\n');
+    const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'})); a.download=`dbs-quest-progress-${new Date().toISOString().slice(0,10)}.csv`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); };
+  draw();
+  const miss={}; D.attempts.forEach(a=>(a.answers||[]).forEach(x=>{ if(!x.ok) miss[x.id]=(miss[x.id]||0)+1; }));
+  const top=Object.entries(miss).filter(([id])=>MCQ[id]).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  document.getElementById('pmiss').innerHTML = `<h2>Most-missed questions</h2>${top.length?`<ul class="list">${top.map(([id,c])=>`<li><b>${esc(MCQ[id].q)}</b>Missed ${c} time${c>1?'s':''} across all trainees</li>`).join('')}</ul>`:'<p class="sub">No answers recorded yet.</p>'}`;
+}
+
+/* ---------- Members & approvals ---------- */
+function renderAdminMembers(P, D){
+  const pend = D.profiles.filter(u=>u.status==='pending' && !u.is_admin);
+  const others = D.profiles.filter(u=>!(u.status==='pending' && !u.is_admin));
+  const opts = (sel, typed) => { const match = sel ? null : D.orgs.find(o=>o.name.trim().toLowerCase()===(typed||'').trim().toLowerCase());
+    const v = sel || (match && match.id) || '';
+    return `<option value="">${D.orgs.length?'Choose organisation…':'No organisations yet'}</option>${D.orgs.map(o=>`<option value="${o.id}" ${o.id===v?'selected':''}>${esc(o.name)}</option>`).join('')}${typed&&!match&&!sel?`<option value="__new">＋ Create “${esc(typed)}”</option>`:''}`; };
+  P.innerHTML = `<section class="card asec" id="a-pend"><h2>Waiting for approval${pend.length?` <span class="pend-badge">${pend.length}</span>`:''}</h2>
+      <p class="sub">New members can’t play until you approve them. Choose their organisation — and add its logo if it doesn’t have one yet — then press Approve.</p>
+      <div id="cloudPending">${!pend.length?'<p class="sub">No one is waiting for approval.</p>':`<div class="pend-rows">${pend.map(u=>`<div class="pr" data-u="${u.id}">
+        <div><b>${esc(u.name)}</b><span>${esc(u.email)} · registered ${fmtD(u.created)}</span><span>Organisation they typed: <i>${esc(u.org||'—')}</i></span><span>Rejection rate: ${rrLabel(u.rejectionRate)}</span></div>
+        <div class="pr-logo"></div>
+        <div class="pr-act"><select class="f pr-org" aria-label="Organisation for ${esc(u.name)}">${opts(u.org_id,u.org)}</select>
+          <div class="row"><label class="btn ghost pr-up" hidden>⬆ <span>Add logo</span><input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden></label><button class="btn ghost pr-no">Reject</button><button class="btn pr-ok">Approve</button></div></div></div>`).join('')}</div>`}</div></section>
+    <section class="card asec"><h2>All members</h2><p class="sub">Change anyone’s organisation at any time — the change saves straight away and their logo updates the next time they open the game. Assign yourself to an organisation to see its logo too.</p>
+      <div class="tblwrap"><table class="rt mem"><thead><tr><th>Member</th><th>Registered</th><th>Organisation</th><th>Status</th><th></th></tr></thead><tbody>
+      ${others.map(u=>`<tr data-u="${u.id}"><td><b>${esc(u.name)}</b><small>${esc(u.email)}</small></td><td>${fmtD(u.created)}</td>
+        <td><div class="mem-org">${logoBox(u.orgObj,'xs')}<select class="f m-org" aria-label="Organisation for ${esc(u.name)}">${opts(u.org_id,'')}</select></div>${!u.org_id&&u.org?`<small class="sub">Typed: ${esc(u.org)}</small>`:''}</td>
+        <td>${phasePill(u)}</td><td>${u.is_admin?'':u.status==='approved'?`<button class="link m-rev">Remove access</button>`:`<button class="link m-ok">Approve</button>`}</td></tr>`).join('')}
+      </tbody></table></div></section>`;
+  // pending rows
+  P.querySelectorAll('.pr').forEach(r=>{ const uid=r.dataset.u, u=pend.find(x=>x.id===uid), sel=r.querySelector('.pr-org'), up=r.querySelector('.pr-up');
+    const paint=()=>{ const o=D.orgById[sel.value]; r.querySelector('.pr-logo').innerHTML = sel.value ? logoBox(o||{name:u.org}, 'sm') : '';
+      up.hidden = !sel.value; up.querySelector('span').textContent = o && o.logo ? 'Change logo' : 'Add logo'; };
+    sel.onchange=paint; paint();
+    const ensureOrg=async()=>{ let org=sel.value; if(!org) throw new Error('Choose an organisation first.');
+      if(org==='__new'){ const o=await Cloud.addOrg(u.org.trim()); D.orgs.push(o); D.orgById[o.id]=o; sel.insertAdjacentHTML('beforeend',`<option value="${o.id}">${esc(o.name)}</option>`); sel.querySelector('[value="__new"]').remove(); sel.value=o.id; org=o.id; }
+      return org; };
+    up.querySelector('input').onchange=async e=>{ const f=e.target.files[0]; if(!f) return;
+      try{ const org=await ensureOrg(); const url=await readLogoFile(f); await Cloud.setOrgLogo(org,url); D.orgById[org].logo=url; paint(); alertIn(r,'✓ Logo saved to the database for '+D.orgById[org].name,true); }catch(x){ alertIn(r,x.message); } };
+    const go=async st=>{ r.querySelectorAll('button,select').forEach(b=>b.disabled=true);
+      try{ const org = st==='approved' ? await ensureOrg() : (sel.value && sel.value!=='__new' ? sel.value : null);
+        await Cloud.review(uid, st, org); showCloudAdmin(); }
+      catch(e){ r.querySelectorAll('button,select').forEach(b=>b.disabled=false); alertIn(r, e.message); } };
+    r.querySelector('.pr-ok').onclick=()=>go('approved'); r.querySelector('.pr-no').onclick=()=>go('rejected'); });
+  // all members
+  P.querySelectorAll('.mem tbody tr').forEach(tr=>{ const uid=tr.dataset.u, u=others.find(x=>x.id===uid), sel=tr.querySelector('.m-org'), cell=sel.closest('td');
+    sel.onchange=async()=>{ sel.disabled=true; try{ await Cloud.setMemberOrg(uid, sel.value||null); u.org_id=sel.value||null; u.orgObj=D.orgById[sel.value]||null;
+        tr.querySelector('.plogo-prev').outerHTML=logoBox(u.orgObj,'xs'); alertIn(cell,'✓ Saved',true); if(Cloud.user && uid===Cloud.user.id) refreshPartnerLogo(); }
+      catch(e){ alertIn(cell,e.message); } sel.disabled=false; };
+    const ok=tr.querySelector('.m-ok'), rv=tr.querySelector('.m-rev');
+    if(ok) ok.onclick=async()=>{ if(!sel.value) return alertIn(cell,'Choose an organisation first.'); try{ await Cloud.review(uid,'approved',sel.value); showCloudAdmin(); }catch(e){ alertIn(cell,e.message); } };
+    if(rv) rv.onclick=async()=>{ if(!rv.dataset.armed){ rv.dataset.armed=1; rv.textContent='Tap again to confirm'; setTimeout(()=>{ if(rv.isConnected){ delete rv.dataset.armed; rv.textContent='Remove access'; } },3000); return; }
+      try{ await Cloud.review(uid,'rejected',null); showCloudAdmin(); }catch(e){ alertIn(cell,e.message); } }; });
+}
+
+/* ---------- Organisations & logos ---------- */
+function renderAdminOrgs(P, D){
+  const mem = id => D.profiles.filter(u=>u.org_id===id);
+  P.innerHTML = `<section class="card asec"><h2>Add an organisation</h2>
+      <div class="org-add"><input class="f" id="orgNew" placeholder="Organisation name, e.g. KK Women’s and Children’s Hospital">
+        <label class="btn ghost" id="orgNewLogoL">⬆ <span>Logo (optional)</span><input type="file" id="orgNewLogo" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden></label>
+        <button class="btn" id="orgAdd">Add organisation</button></div><div id="orgAddMsg"></div></section>
+    <section class="card asec"><h2>Registered organisations <span class="sub">(${D.orgs.length})</span></h2>
+      <p class="sub">Logos are saved in the database (Supabase → <i>organisations</i> table) and shown in the “Logo” spot to that organisation’s approved members. PNG, JPG, SVG or WebP, up to 5 MB — large images are resized automatically.</p>
+      ${!D.orgs.length?'<p class="sub">No organisations yet. Add one above.</p>':`<div class="org-grid">${D.orgs.map(o=>{ const m=mem(o.id), ap=m.filter(u=>u.status==='approved'), pe=m.filter(u=>u.status==='pending');
+        const done=m.filter(u=>!u.is_admin).map(u=>u).filter(u=>{ const lv=(u.st&&u.st.levels)||{}; return u.st&&u.st.certificate || LEVELS.every(l=>lv[l.id]&&lv[l.id].passed); }).length;
+        return `<article class="or org-card" data-o="${o.id}">${logoBox(o,'lg')}
+          <div class="org-name"><h3>${esc(o.name)}</h3><button class="link or-ren">Rename</button></div>
+          <div class="org-stats"><span><b>${ap.length}</b> approved</span><span><b>${pe.length}</b> pending</span><span><b>${done}</b> completed</span></div>
+          <div class="org-mem">${m.length?m.slice(0,8).map(u=>`<span class="chip ${u.status}">${esc(u.name||u.email)}</span>`).join('')+(m.length>8?`<span class="chip">+${m.length-8} more</span>`:''):'<span class="sub">No members yet</span>'}</div>
+          <div class="row"><label class="btn ghost">⬆ ${o.logo?'Replace':'Upload'} logo<input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden></label>${o.logo?'<button class="btn ghost or-rm">Remove logo</button><button class="btn ghost or-pv" title="Show this logo in the Logo spot on your screen">Preview</button>':''}
+            <button class="link or-del" ${m.length?`disabled title="Move its ${m.length} member${m.length>1?'s':''} to another organisation first"`:''}>Delete</button></div></article>`; }).join('')}</div>`}</section>`;
+  const nl=document.getElementById('orgNewLogo'); nl.onchange=()=>{ document.querySelector('#orgNewLogoL span').textContent = nl.files[0] ? nl.files[0].name : 'Logo (optional)'; };
+  const add=document.getElementById('orgAdd'); add.onclick=async()=>{ const n=document.getElementById('orgNew').value.trim(), box=document.getElementById('orgAddMsg'); if(!n) return alertIn(box,'Type the organisation’s name first.');
+    add.disabled=true; try{ const o=await Cloud.addOrg(n); if(nl.files[0]){ await Cloud.setOrgLogo(o.id, await readLogoFile(nl.files[0])); } showCloudAdmin(); }catch(e){ add.disabled=false; alertIn(box, e.message); } };
+  P.querySelectorAll('.org-card').forEach(r=>{ const id=r.dataset.o, o=D.orgById[id];
+    r.querySelector('input[type=file]').onchange=async e=>{ const f=e.target.files[0]; if(!f) return;
+      try{ const url=await readLogoFile(f); await Cloud.setOrgLogo(id,url); o.logo=url; r.querySelector('.plogo-prev').outerHTML=logoBox(o,'lg'); refreshPartnerLogo(); alertIn(r,'✓ Logo saved to the database',true); setTimeout(()=>showCloudAdmin(),900); }catch(x){ alertIn(r, x.message); } };
+    const rm=r.querySelector('.or-rm'); if(rm) rm.onclick=async()=>{ try{ await Cloud.setOrgLogo(id,null); refreshPartnerLogo(); showCloudAdmin(); }catch(x){ alertIn(r, x.message); } };
+    const pv=r.querySelector('.or-pv'); if(pv) pv.onclick=()=>{ PARTNER_LOGO=o.logo||''; refreshPartnerLogo(); alertIn(r,'Showing this logo in the Logo spot on your screen until you sign out.',true); };
+    r.querySelector('.or-ren').onclick=()=>{ const h=r.querySelector('.org-name'); h.innerHTML=`<input class="f" value="${esc(o.name)}" aria-label="New name"><button class="btn">Save</button><button class="link">Cancel</button>`;
+      const [inp,sv,cc]=[h.querySelector('input'),h.querySelector('.btn'),h.querySelector('.link')]; inp.focus();
+      cc.onclick=()=>showCloudAdmin(); sv.onclick=async()=>{ const v=inp.value.trim(); if(!v) return; try{ await Cloud.renameOrg(id,v); showCloudAdmin(); }catch(x){ alertIn(r,x.message); } }; };
+    const del=r.querySelector('.or-del'); del.onclick=async()=>{ if(del.disabled) return; if(!del.dataset.armed){ del.dataset.armed=1; del.textContent='Tap again to delete'; setTimeout(()=>{ if(del.isConnected){ delete del.dataset.armed; del.textContent='Delete'; } },3000); return; }
+      try{ await Cloud.deleteOrg(id); showCloudAdmin(); }catch(x){ alertIn(r,x.message); } }; });
+}
+
 /* ---------- Set a new password (from the reset email link) ---------- */
 function showNewPassword(){
   document.body.classList.remove('slides-on');
