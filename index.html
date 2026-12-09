@@ -1115,6 +1115,10 @@ select.f:focus,input.f:focus{outline:3px solid #ffeb0f;outline-offset:1px;border
 .rt.ptab .ce-send.link{white-space:nowrap;font-size:13px}
 #toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,30px);opacity:0;background:#111;color:#fff;padding:12px 20px;border-radius:99px;font-weight:700;font-size:15px;z-index:9999;transition:.25s;pointer-events:none;max-width:90vw}
 #toast.on{opacity:1;transform:translate(-50%,0)} #toast.bad{background:#c0283a}
+.ce-manual{background:#fff7e0;border:2px dashed #e0b040;border-radius:14px;padding:10px 14px}
+.ce-manual>div{flex:1 1 260px} .ce-manual small{display:block;color:#6b5a2a;font-size:13px}
+.btn.warn{background:#fff1f1;border-color:#c0283a;color:#a01828}
+.pill.amber{background:#fff1cc;color:#7a5200}
 </style>
 </head>
 <body>
@@ -1170,7 +1174,7 @@ const Cloud = (() => {
   const sb = on ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true}}) : null;
   let user = null, pushT = null, pending = null, recovery = false;
   const progKey = e => 'dbs-quest-progress-v2:' + e;
-  const toUser = p => p && ({id:p.id, email:p.email, name:p.name, org:p.org, org_id:p.org_id||null, status:p.status||'approved', is_admin:!!p.is_admin, created:p.created_at, certEmailed:p.certificate_emailed_at||null,
+  const toUser = p => p && ({id:p.id, email:p.email, name:p.name, org:p.org, org_id:p.org_id||null, status:p.status||'approved', is_admin:!!p.is_admin, created:p.created_at, certEmailed:p.certificate_emailed_at||null, certManualAt:p.certificate_manual_at||null, certManualId:p.certificate_manual_id||'',
     rejectionRate: p.rejection_rate_band||p.rejection_rate_exact!=null ? {band:p.rejection_rate_band, exact:p.rejection_rate_exact, at:p.rejection_rate_at} : null});
   const nice = m => /invalid login/i.test(m) ? 'Incorrect email or password. Please try again.' : /already registered|already been registered/i.test(m) ? 'An account with this email already exists. Please sign in.' : /rate limit/i.test(m) ? 'Too many attempts — please wait a minute and try again.' : m;
   const dbErr = e => new Error(/does not exist|could not find the function|schema cache/i.test(e.message||'') ? 'The database is missing an update. In Supabase → SQL Editor, run supabase/003_admin_security.sql, then try again.' : (e.message||String(e)));
@@ -1214,8 +1218,8 @@ const Cloud = (() => {
       if(error){ console.warn('progress sync failed', error); pending = pending || st; } },
     async logAttempt(a){ if(!user) return; const { error } = await sb.from('attempts').insert({ user_id:user.id, level:a.level, played_at:a.at, seconds:a.seconds, mcq:a.mcq, game:a.game, overall:a.overall, passed:a.passed, lives:a.lives, answers:a.answers, game_detail:a.gameDetail||null }); if(error) console.warn('attempt log failed', error); },
     async refresh(){ return loadProfile(); },
-    async emailCertificate(pdf, test, forUser){ await this.flush();
-      const { data, error } = await sb.functions.invoke('send-certificate', { body:{ pdf, test:!!test, user_id:forUser||null } });
+    async emailCertificate(pdf, test, forUser, extra){ await this.flush();
+      const { data, error } = await sb.functions.invoke('send-certificate', { body:Object.assign({ pdf, test:!!test, user_id:forUser||null }, extra||{}) });
       if(error){ let msg = error.message || 'Could not reach the email service.';
         try{ const j = await error.context.json(); if(j && j.error) msg = j.error; }catch(e){}
         if(/failed to send a request|not found|404/i.test(msg)) msg = 'Certificate email isn’t switched on yet — your administrator needs to finish the email set-up.';
@@ -2692,14 +2696,14 @@ function certHTML(preview){
     <div class="c-abs logo">${REVVITY_LOGO}</div>
     <div class="c-abs tbox"><div class="t1">DBS<br>HERO</div><div class="t2">NEWBORN SCREENING</div></div>
     <div class="c-abs col lbl" style="top:10.1%">Course certificate<br>presented to</div>
-    <div class="c-abs col val" style="top:18.6%"><div class="name">${esc(p.name)}</div>${(Cloud.user&&Cloud.user.orgName||p.org)?`<div class="sid">${esc(Cloud.user&&Cloud.user.orgName||p.org)}</div>`:''}</div>
+    <div class="c-abs col val" style="top:18.6%"><div class="name">${esc(p.name)}</div>${(p.orgOverride||Cloud.user&&Cloud.user.orgName||p.org)?`<div class="sid">${esc(p.orgOverride||Cloud.user&&Cloud.user.orgName||p.org)}</div>`:''}</div>
     <div class="c-abs rule" style="top:24.98%"></div>
     <div class="c-abs col lbl" style="top:27.6%">On the completion of the Revvity<br>training course entitled</div>
     <div class="c-abs col val course" style="top:32.4%">DBS Quest: Dried Blood Spot Collection<small>for newborn screening · ${NL} levels</small></div>
     <div class="c-abs rule" style="top:38.53%"></div>
     <div class="c-abs col lbl" style="top:44.1%">Resume of the course content</div>
     ${lv.map((x,i)=>`<div class="c-abs col val resume" style="top:${ruleY[i]-3.3}%"><span><span class="lv">L${x.l.id}</span><b>${esc(x.l.title)}</b> — ${topics[x.l.id]}</span><span class="st" aria-label="${x.st} of ${LIVES} stars">${'★'.repeat(x.st)}<i>${'★'.repeat(LIVES-x.st)}</i></span></div><div class="c-abs rule" style="top:${ruleY[i]}%"></div>`).join('')}
-    <div class="c-abs col sum" style="top:76.6%"><div><b>${NL}/${NL}</b><span>Levels</span></div><div><b>${stars}/${NL*LIVES}</b><span>Stars</span></div><div><b>${avg}%</b><span>Avg. score</span></div></div>
+    <div class="c-abs col sum" style="top:76.6%"><div><b>${preview?NL:LEVELS.filter(l=>state.levels[l.id]&&state.levels[l.id].passed).length}/${NL}</b><span>Levels</span></div><div><b>${stars}/${NL*LIVES}</b><span>Stars</span></div><div><b>${avg}%</b><span>Avg. score</span></div></div>
     <div class="c-abs val" style="left:8.18%;width:20.01%;top:87.4%;text-align:center;font-size:1.75cqw">${date}</div>
     <div class="c-abs rule" style="top:90.58%;width:20.01%"></div>
     <div class="c-abs rule" style="top:90.58%;left:39.23%;width:27.77%"></div>
@@ -3130,7 +3134,8 @@ async function loadAdmin(){
     const dates = [p && p.updated_at, u.att[0] && u.att[0].played_at, ...Object.values(lv).map(x=>x && x.lastPlayed)].filter(Boolean).sort();
     u.last = dates.length ? dates[dates.length-1] : null;
     u.completed = (u.st.certificate && u.st.certificate.issued) || (u.cleared===NL ? (u.last||true) : null);
-    u.certId = u.st.certificate && u.st.certificate.id || '';
+    u.certId = (u.st.certificate && u.st.certificate.id) || u.certManualId || '';
+    u.manualOnly = !!u.certManualAt && !(u.st.certificate && u.st.certificate.issued) && u.cleared!==NL;
     u.played = u.att.length || Object.values(lv).some(x=>x && x.attempts);
     u.phase = u.is_admin ? 'admin' : u.status==='pending' ? 'pending' : u.status==='rejected' ? 'rejected' : u.completed ? 'completed' : u.played ? 'progress' : 'notstarted';
   });
@@ -3195,7 +3200,9 @@ function renderAdminProgress(P, D){
                     : `<td class="lv try" title="Not cleared yet · last score ${s.lastScore}% · ${s.attempts} attempt${s.attempts>1?'s':''}">${s.attempts}×<small>${s.lastScore}%</small></td>`; };
   const detail = u => `<tr class="pdet"><td colspan="${8+NL}"><div class="pdet-in">
       <div class="pdet-meta"><span><b>Email ID</b>${esc(u.email)}</span><span><b>Registered</b>${fmtD(u.created)}</span><span><b>Rejection rate (at sign-up)</b>${rrLabel(u.rejectionRate)}</span>${u.certId?`<span><b>Certificate</b>${esc(u.certId)}</span><span><b>Certificate emailed</b><i class="ce-date">${u.certEmailed||(u.st.certificate&&u.st.certificate.emailedAt)?fmtD(u.certEmailed||u.st.certificate.emailedAt):'Not yet'}</i></span>`:''}</div>
-      ${u.completed && u.status==='approved' ? `<div class="ce-row"><button class="btn ce-send" data-u="${u.id}">📧 Email certificate to ${esc(u.email)}</button><span class="ce-msg" role="status"></span></div>` : ''}
+      ${u.completed && u.status==='approved' ? `<div class="ce-row"><button class="btn ce-send" data-u="${u.id}">📧 Email certificate to ${esc(u.email)}</button><span class="ce-msg" role="status"></span></div>`
+        : u.status==='approved' && ALLOW_MANUAL_CERT ? `<div class="ce-row ce-manual"><div><b>${u.manualOnly?`Certificate issued by admin on ${fmtD(u.certManualAt)} (${esc(u.certManualId)})`:'Not finished yet'}</b><small>${u.cleared}/${NL} levels cleared. ${u.manualOnly?'You can email it again.':'You can still issue the certificate for testing — it will be marked “issued by admin”.'}</small></div>
+            <button class="btn ghost ce-manual-go" data-u="${u.id}">${u.manualOnly?'📧 Email certificate again':'🏅 Issue certificate anyway'}</button><span class="ce-msg" role="status"></span></div>` : ''}
       ${u.att.length ? `<table class="rt sm"><thead><tr><th>Date</th><th>Level</th><th>Questions</th><th>Challenge</th><th>Overall</th><th>Result</th><th>Time</th></tr></thead><tbody>${u.att.map(a=>`<tr><td>${new Date(a.played_at).toLocaleString()}</td><td>${a.level}</td><td>${a.mcq}%</td><td>${LEVELS[a.level-1]&&gameOf(LEVELS[a.level-1])?a.game+'%':'—'}</td><td><b>${a.overall}%</b></td><td>${a.passed?'<span class="pill ok">Cleared</span>':'<span class="pill no">Not yet</span>'}</td><td>${Math.floor((a.seconds||0)/60)}m ${(a.seconds||0)%60}s</td></tr>`).join('')}</tbody></table>` : '<p class="sub">No attempts yet.</p>'}
     </div></td></tr>`;
   const filt = () => { const q=document.getElementById('pq').value.trim().toLowerCase(), o=document.getElementById('po').value, st=document.getElementById('ps').value;
@@ -3204,17 +3211,20 @@ function renderAdminProgress(P, D){
     document.getElementById('pcount').textContent = `Showing ${list.length} of ${ppl.length} trainee${ppl.length===1?'':'s'}`;
     document.querySelectorAll('.tile').forEach(t=>t.classList.toggle('on', t.dataset.f===document.getElementById('ps').value));
     tb.innerHTML = !list.length ? `<tr><td colspan="${8+NL}" class="sub">No trainees match.</td></tr>` : list.map(u=>`<tr class="prow" data-u="${u.id}" tabindex="0"><td><b>${esc(u.name)}</b><small>${esc(u.email)}</small></td><td>${u.orgLabel?esc(u.orgLabel):`<span class="sub">${u.org?esc(u.org)+' (typed)':'—'}</span>`}</td><td>${phasePill(u)}</td><td class="rrc">${rrLabel(u.rejectionRate)}</td>${LEVELS.map(l=>lvCell(u,l)).join('')}
-      <td><div class="mini"><i style="width:${u.cleared/NL*100}%"></i></div>${u.cleared}/${NL}</td><td>${u.completed?`<b class="okc">${fmtD(u.completed)||'Yes'}</b>`:'—'}</td><td>${u.completed && u.status==='approved' ? `<button class="link ce-send" data-u="${u.id}" title="Email the certificate PDF to ${esc(u.email)}">📧 ${u.certEmailed||(u.st.certificate&&u.st.certificate.emailedAt)?'Resend':'Email'}</button>`:'—'}</td><td>${fmtD(u.last)||'—'}</td></tr>`).join('');
-    tb.onclick=e=>{ const b=e.target.closest('.ce-send'); if(b){ e.stopPropagation(); adminSendCert(ppl.find(u=>u.id===b.dataset.u), b); } };
+      <td><div class="mini"><i style="width:${u.cleared/NL*100}%"></i></div>${u.cleared}/${NL}</td><td>${u.completed?`<b class="okc">${fmtD(u.completed)||'Yes'}</b>`:'—'}</td><td>${u.completed && u.status==='approved' ? `<button class="link ce-send" data-u="${u.id}" title="Email the certificate PDF to ${esc(u.email)}">📧 ${u.certEmailed||(u.st.certificate&&u.st.certificate.emailedAt)?'Resend':'Email'}</button>` : u.manualOnly ? `<span class="pill amber" title="Issued by an admin on ${fmtD(u.certManualAt)} — not earned in the game">Issued by admin</span>` : '—'}</td><td>${fmtD(u.last)||'—'}</td></tr>`).join('');
+    tb.onclick=e=>{ const b=e.target.closest('.ce-send'); if(b){ e.stopPropagation(); adminSendCert(ppl.find(u=>u.id===b.dataset.u), b); return; }
+      const m=e.target.closest('.ce-manual-go'); if(m){ e.stopPropagation(); const u=ppl.find(x=>x.id===m.dataset.u);
+        if(!u.manualOnly && !m.dataset.armed){ m.dataset.armed=1; m.textContent=`Tap again to confirm — ${u.name.split(' ')[0]||'they'} cleared only ${u.cleared}/${NL} levels`; m.classList.add('warn'); setTimeout(()=>{ if(m.isConnected && !m.disabled){ delete m.dataset.armed; m.classList.remove('warn'); m.textContent='🏅 Issue certificate anyway'; } },5000); return; }
+        adminSendCert(u, m, true); } };
     tb.querySelectorAll('.prow').forEach(r=>{ const tog=()=>{ const nx=r.nextElementSibling; if(nx && nx.classList.contains('pdet')){ nx.remove(); r.classList.remove('open'); return; } r.insertAdjacentHTML('afterend', detail(ppl.find(u=>u.id===r.dataset.u))); r.classList.add('open'); };
       r.onclick=e=>{ if(e.target.closest('button')) return; tog(); }; r.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); tog(); } }; }); };
   ['pq','po','ps'].forEach(id=>document.getElementById(id).oninput=draw);
   P.querySelectorAll('.tile').forEach(t=>t.onclick=()=>{ document.getElementById('ps').value=t.dataset.f; draw(); });
   document.getElementById('pcsv').onclick = () => {
-    const rows=[['Name','Email ID','Organisation','Status','Registered','Rejection rate (at sign-up)',...LEVELS.map(l=>`Level ${l.id}`),'Levels cleared','Completed the game','Completed on','Certificate ID','Certificate emailed','Last active']];
+    const rows=[['Name','Email ID','Organisation','Status','Registered','Rejection rate (at sign-up)',...LEVELS.map(l=>`Level ${l.id}`),'Levels cleared','Completed the game','Completed on','Certificate ID','Certificate emailed','Certificate issued by admin','Last active']];
     filt().forEach(u=>rows.push([u.name,u.email,u.orgLabel||u.org||'',PHASE[u.phase][1].replace('🏅 ',''),fmtD(u.created),rrLabel(u.rejectionRate).replace(/<[^>]+>/g,''),
       ...LEVELS.map(l=>{ const s=u.st.levels&&u.st.levels[l.id]; return !s||!s.attempts?'Not played':s.passed?`Cleared (${s.bestStars||0} stars, best ${s.best}%)`:`Not yet (${s.attempts} tries, last ${s.lastScore}%)`; }),
-      `${u.cleared}/${NL}`, u.completed?'Yes':'No', fmtD(u.completed), u.certId, fmtD(u.certEmailed||(u.st.certificate&&u.st.certificate.emailedAt)), fmtD(u.last)]));
+      `${u.cleared}/${NL}`, u.completed?'Yes':'No', fmtD(u.completed), u.certId, fmtD(u.certEmailed||(u.st.certificate&&u.st.certificate.emailedAt)), u.certManualAt?'Yes – '+fmtD(u.certManualAt):'', fmtD(u.last)]));
     const csv=rows.map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\r\n');
     const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'})); a.download=`dbs-quest-progress-${new Date().toISOString().slice(0,10)}.csv`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); };
   draw();
@@ -3225,16 +3235,21 @@ function renderAdminProgress(P, D){
 
 function toast(text, bad){ let t=document.getElementById('toast'); if(!t){ t=document.createElement('div'); t.id='toast'; t.setAttribute('role','status'); document.body.appendChild(t); }
   t.className = bad ? 'bad on' : 'on'; t.textContent = text; clearTimeout(toast._t); toast._t = setTimeout(()=>t.classList.remove('on'), 4500); }
-async function adminSendCert(u, btn){
+// Admin can issue a certificate to a member who hasn't finished (for testing). Set to false to hide the option.
+const ALLOW_MANUAL_CERT = true;
+async function adminSendCert(u, btn, manual){
   if(!u || btn.disabled) return;
   const row = btn.closest('tr'); const msg = (row && row.querySelector('.ce-msg')) || null;
   const label = btn.textContent; btn.disabled = true; btn.textContent = 'Sending…';
-  const st = { player:{ name:u.name, email:u.email, org:u.orgLabel||u.org||'' }, levels:u.st.levels||{}, certificate:u.st.certificate || { issued: (u.completed && u.completed!==true ? u.completed : new Date().toISOString()), id:'DBSQ-'+u.id.slice(0,6).toUpperCase() } };
-  try{ const pdf = await certificatePDF(false, st); await Cloud.emailCertificate(pdf, false, u.id);
+  const manualId = u.certManualId || 'DBSQ-M' + Array.from(crypto.getRandomValues(new Uint8Array(5)), b=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%32]).join('');
+  const st = { player:{ name:u.name, email:u.email, org:u.orgLabel||u.org||'', orgOverride:u.orgLabel||u.org||' ' }, levels:u.st.levels||{},
+    certificate: manual ? { issued:u.certManualAt||new Date().toISOString(), id:manualId } : (u.st.certificate || { issued: (u.completed && u.completed!==true ? u.completed : new Date().toISOString()), id:'DBSQ-'+u.id.slice(0,6).toUpperCase() }) };
+  try{ const pdf = await certificatePDF(false, st); const res = await Cloud.emailCertificate(pdf, false, u.id, manual ? { override:true, cert_id:manualId } : null);
+    if(manual){ u.certManualAt = (res && res.certificate && res.certificate.issued) || st.certificate.issued; u.certManualId = (res && res.certificate && res.certificate.id) || manualId; u.manualOnly = true; u.certId = u.certManualId; }
     u.certEmailed = new Date().toISOString(); btn.textContent = '✓ Sent'; toast(`Certificate emailed to ${u.email}`);
     document.querySelectorAll(`.pdet .ce-date`).forEach(d=>{ if(d.closest('tr').previousElementSibling?.dataset.u===u.id) d.textContent=fmtD(u.certEmailed); });
-    setTimeout(()=>{ if(btn.isConnected){ btn.disabled=false; btn.textContent=label.replace('Email','Resend').replace('📧 Email certificate','📧 Resend certificate'); } }, 4000); }
-  catch(e){ btn.disabled=false; btn.textContent=label; if(msg) msg.innerHTML=`<span class="fb no">${esc(e.message||String(e))}</span>`; else toast('Email failed: '+(e.message||e), true); }
+    setTimeout(()=>{ if(btn.isConnected){ btn.disabled=false; btn.classList.remove('warn'); delete btn.dataset.armed; btn.textContent = manual ? '📧 Email certificate again' : label.replace('Email','Resend').replace('📧 Email certificate','📧 Resend certificate'); } }, 4000); }
+  catch(e){ btn.disabled=false; btn.classList.remove('warn'); delete btn.dataset.armed; btn.textContent = manual ? (u.manualOnly?'📧 Email certificate again':'🏅 Issue certificate anyway') : label; if(msg) msg.innerHTML=`<span class="fb no">${esc(e.message||String(e))}</span>`; else toast('Email failed: '+(e.message||e), true); }
 }
 
 /* ---------- Members & approvals ---------- */
