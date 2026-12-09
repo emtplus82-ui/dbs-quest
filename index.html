@@ -3355,7 +3355,15 @@ function showNewPassword(){
 }
 /* ---------- boot ---------- */
 (async function boot(){
-  if(Cloud.on){ await Cloud.init(); refreshPartnerLogo(); if(Cloud.recovery) return; }
+  if(Cloud.on){
+    let slow=false;
+    try{ await withTimeout(Cloud.init(), 10000, 'Connecting to the server'); }
+    catch(e){ slow=true; console.warn('Cloud init', e); }
+    refreshPartnerLogo(); if(Cloud.recovery) return;
+    if(slow) setTimeout(()=>toast('The server is slow to respond — if you were signed in, please refresh the page.', true), 800);
+  } else if(window.DBS_CONFIG && window.DBS_CONFIG.supabaseUrl && !window.supabase){
+    setTimeout(()=>toast('Couldn’t load the online service — check your internet connection, then refresh.', true), 800);
+  }
   state = Store.load();
   state.player ? (needsApproval() ? showPending() : showMap()) : showWelcome();
 })();
