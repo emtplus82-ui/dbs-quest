@@ -1119,6 +1119,7 @@ select.f:focus,input.f:focus{outline:3px solid #ffeb0f;outline-offset:1px;border
 .ce-manual>div{flex:1 1 260px} .ce-manual small{display:block;color:#6b5a2a;font-size:13px}
 .btn.warn{background:#fff1f1;border-color:#c0283a;color:#a01828}
 .pill.amber{background:#fff1cc;color:#7a5200}
+.m-acts{display:flex;flex-direction:column;align-items:flex-start;gap:6px;white-space:nowrap} .warn-link{color:#c0283a!important}
 </style>
 </head>
 <body>
@@ -1219,7 +1220,7 @@ const Cloud = (() => {
     async logAttempt(a){ if(!user) return; const { error } = await sb.from('attempts').insert({ user_id:user.id, level:a.level, played_at:a.at, seconds:a.seconds, mcq:a.mcq, game:a.game, overall:a.overall, passed:a.passed, lives:a.lives, answers:a.answers, game_detail:a.gameDetail||null }); if(error) console.warn('attempt log failed', error); },
     async refresh(){ return loadProfile(); },
     async emailCertificate(pdf, test, forUser, extra){ await this.flush();
-      const { data, error } = await sb.functions.invoke('send-certificate', { body:Object.assign({ pdf, test:!!test, user_id:forUser||null }, extra||{}) });
+      const { data, error } = await withTimeout(sb.functions.invoke('send-certificate', { body:Object.assign({ pdf, test:!!test, user_id:forUser||null }, extra||{}) }), 45000, 'The email service');
       if(error){ let msg = error.message || 'Could not reach the email service.';
         try{ const j = await error.context.json(); if(j && j.error) msg = j.error; }catch(e){}
         if(/failed to send a request|not found|404/i.test(msg)) msg = 'Certificate email isn’t switched on yet — your administrator needs to finish the email set-up.';
@@ -2714,20 +2715,27 @@ function certHTML(preview){
   </div></div>`;
 }
 /* ---------- Certificate by email (PDF made in the browser, sent by the send-certificate function) ---------- */
-const PDF_LIBS = ['https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js','https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js'];
+const PDF_LIBS = ['https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js','https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js'];
 const certMail = { sending:false, tried:false, error:'' };
 function loadScript(src){ return new Promise((res,rej)=>{ if(document.querySelector(`script[data-src="${src}"]`)) return res(); const sc=document.createElement('script'); sc.src=src; sc.dataset.src=src; sc.onload=res; sc.onerror=()=>rej(new Error('Couldn’t load the PDF maker — check your internet connection.')); document.head.appendChild(sc); }); }
+const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_,rej)=>setTimeout(()=>rej(new Error(what+' took too long')), ms))]);
 async function certificatePDF(preview, forState){
-  for(const src of PDF_LIBS) await loadScript(src);
-  const host=document.createElement('div'); host.setAttribute('aria-hidden','true'); host.style.cssText='position:fixed;left:-12000px;top:0;width:794px;pointer-events:none';
+  await withTimeout(Promise.all(PDF_LIBS.map(loadScript)), 20000, 'Loading the PDF maker');
+  const host=document.createElement('div'); host.setAttribute('aria-hidden','true'); host.style.cssText='position:fixed;left:0;top:0;width:794px;z-index:-1;opacity:0;pointer-events:none';
   if(forState){ const keep=state; state=forState; try{ host.innerHTML=certHTML(false); } finally{ state=keep; } } else host.innerHTML=certHTML(!!preview);
   const sheet=host.querySelector('.cert-sheet'); sheet.removeAttribute('id'); sheet.style.width='794px'; document.body.appendChild(host);
-  try{ if(document.fonts && document.fonts.ready) await document.fonts.ready; await new Promise(r=>setTimeout(r,150));
-    const img=await window.htmlToImage.toJpeg(host.querySelector('.cert'),{quality:.9,pixelRatio:2,backgroundColor:'#ffffff'});
-    const pdf=new window.jspdf.jsPDF({orientation:'portrait',unit:'mm',format:'a4',compress:true}); pdf.addImage(img,'JPEG',0,0,210,297);
+  try{ if(document.fonts && document.fonts.ready) await withTimeout(document.fonts.ready, 5000, 'Loading fonts').catch(()=>{});
+    const imgs=[...host.querySelectorAll('img')]; await withTimeout(Promise.all(imgs.map(im=>im.complete?0:new Promise(r=>{ im.onload=im.onerror=r; }))), 8000, 'Loading images').catch(()=>{});
+    const el=host.querySelector('.cert');
+    const canvas=await withTimeout(window.html2canvas(el,{scale:2,backgroundColor:'#ffffff',useCORS:true,logging:false,
+      onclone:doc=>{ const h=doc.body.lastElementChild; if(h) h.style.opacity='1'; }}), 30000, 'Drawing the certificate');
+    const pdf=new window.jspdf.jsPDF({orientation:'portrait',unit:'mm',format:'a4',compress:true});
+    pdf.addImage(canvas.toDataURL('image/jpeg',.9),'JPEG',0,0,210,297);
     return pdf.output('datauristring').split(',')[1]; }
   finally{ host.remove(); }
 }
+// Make the PDF if we can; if not, the email still goes out (with a link instead of the attachment)
+async function certificatePDFSafe(preview, forState){ try{ return await certificatePDF(preview, forState); }catch(e){ console.warn('certificate PDF', e); return ''; } }
 function certMailHTML(){
   const em = esc((Cloud.user && Cloud.user.email) || (state.player && state.player.email) || 'your email');
   if(certMail.sending) return `<span class="cm-spin"></span> Emailing a PDF copy of your certificate to <b>${em}</b>…`;
@@ -2739,14 +2747,14 @@ function bindCertMail(){ const box=document.getElementById('certMail'); if(!box)
 async function sendCertEmail(manual){
   if(!Cloud.on || !Cloud.user || !state.certificate || certMail.sending) return;
   certMail.sending=true; certMail.tried=true; certMail.error=''; bindCertMail();
-  try{ const pdf=await certificatePDF(); await Cloud.emailCertificate(pdf); state.certificate.emailedAt=new Date().toISOString(); Store.save(state); }
+  try{ const pdf=await certificatePDFSafe(); await Cloud.emailCertificate(pdf); state.certificate.emailedAt=new Date().toISOString(); Store.save(state); }
   catch(e){ certMail.error = e.message || String(e); console.warn('certificate email', e); }
   finally{ certMail.sending=false; bindCertMail(); }
 }
 async function sendTestCertEmail(){
   const box=document.getElementById('certTest'); if(!box || !Cloud.user) return; const em=esc(Cloud.user.email);
   box.innerHTML=`<span class="cm-spin"></span> Sending a test certificate to <b>${em}</b>…`;
-  try{ const pdf=await certificatePDF(true); await Cloud.emailCertificate(pdf, true);
+  try{ const pdf=await certificatePDFSafe(true); await Cloud.emailCertificate(pdf, true);
     box.innerHTML=`<span class="cm-ic ok">✓</span> Test email sent to <b>${em}</b> — check your inbox (and spam folder). <button class="link" id="certTestGo">Send another</button>`; }
   catch(e){ box.innerHTML=`<span class="cm-ic no">!</span> Test email failed: ${esc(e.message||String(e))} <button class="link" id="certTestGo">Try again</button>`; }
   const b=document.getElementById('certTestGo'); if(b) b.onclick=sendTestCertEmail;
@@ -3244,7 +3252,7 @@ async function adminSendCert(u, btn, manual){
   const manualId = u.certManualId || 'DBSQ-M' + Array.from(crypto.getRandomValues(new Uint8Array(5)), b=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%32]).join('');
   const st = { player:{ name:u.name, email:u.email, org:u.orgLabel||u.org||'', orgOverride:u.orgLabel||u.org||' ' }, levels:u.st.levels||{},
     certificate: manual ? { issued:u.certManualAt||new Date().toISOString(), id:manualId } : (u.st.certificate || { issued: (u.completed && u.completed!==true ? u.completed : new Date().toISOString()), id:'DBSQ-'+u.id.slice(0,6).toUpperCase() }) };
-  try{ const pdf = await certificatePDF(false, st); const res = await Cloud.emailCertificate(pdf, false, u.id, manual ? { override:true, cert_id:manualId } : null);
+  try{ const pdf = await certificatePDFSafe(false, st); const res = await Cloud.emailCertificate(pdf, false, u.id, manual ? { override:true, cert_id:manualId } : null);
     if(manual){ u.certManualAt = (res && res.certificate && res.certificate.issued) || st.certificate.issued; u.certManualId = (res && res.certificate && res.certificate.id) || manualId; u.manualOnly = true; u.certId = u.certManualId; }
     u.certEmailed = new Date().toISOString(); btn.textContent = '✓ Sent'; toast(`Certificate emailed to ${u.email}`);
     document.querySelectorAll(`.pdet .ce-date`).forEach(d=>{ if(d.closest('tr').previousElementSibling?.dataset.u===u.id) d.textContent=fmtD(u.certEmailed); });
@@ -3270,7 +3278,8 @@ function renderAdminMembers(P, D){
       <div class="tblwrap"><table class="rt mem"><thead><tr><th>Member</th><th>Registered</th><th>Rejection rate</th><th>Organisation</th><th>Status</th><th></th></tr></thead><tbody>
       ${others.map(u=>`<tr data-u="${u.id}"><td><b>${esc(u.name)}</b><small>${esc(u.email)}</small></td><td>${fmtD(u.created)}</td><td class="rrc">${rrLabel(u.rejectionRate)}</td>
         <td><div class="mem-org">${logoBox(u.orgObj,'xs')}<select class="f m-org" aria-label="Organisation for ${esc(u.name)}">${opts(u.org_id,'')}</select></div>${!u.org_id&&u.org?`<small class="sub">Typed: ${esc(u.org)}</small>`:''}</td>
-        <td>${phasePill(u)}</td><td>${u.is_admin?'':u.status==='approved'?`<button class="link m-rev">Remove access</button>`:`<button class="link m-ok">Approve</button>`}</td></tr>`).join('')}
+        <td>${phasePill(u)}</td><td class="m-acts">${!u.is_admin && u.status==='approved' ? (u.completed ? `<button class="link m-cert">📧 Email certificate</button>` : ALLOW_MANUAL_CERT ? `<button class="link m-cert m-cert-man" title="${u.cleared}/${NL} levels cleared — certificate will be marked “issued by admin”">${u.manualOnly?'📧 Email certificate again':'🏅 Issue certificate anyway'}</button>` : '') : ''}
+          ${u.is_admin?'':u.status==='approved'?`<button class="link m-rev">Remove access</button>`:`<button class="link m-ok">Approve</button>`}</td></tr>`).join('')}
       </tbody></table></div></section>`;
   // pending rows
   P.querySelectorAll('.pr').forEach(r=>{ const uid=r.dataset.u, u=pend.find(x=>x.id===uid), sel=r.querySelector('.pr-org'), up=r.querySelector('.pr-up');
@@ -3292,6 +3301,9 @@ function renderAdminMembers(P, D){
     sel.onchange=async()=>{ sel.disabled=true; try{ await Cloud.setMemberOrg(uid, sel.value||null); u.org_id=sel.value||null; u.orgObj=D.orgById[sel.value]||null;
         tr.querySelector('.plogo-prev').outerHTML=logoBox(u.orgObj,'xs'); alertIn(cell,'✓ Saved',true); if(Cloud.user && uid===Cloud.user.id) refreshPartnerLogo(); }
       catch(e){ alertIn(cell,e.message); } sel.disabled=false; };
+    const mc=tr.querySelector('.m-cert'); if(mc) mc.onclick=()=>{ const man=mc.classList.contains('m-cert-man');
+      if(man && !u.manualOnly && !mc.dataset.armed){ mc.dataset.armed=1; mc.textContent=`Tap again — only ${u.cleared}/${NL} levels cleared`; mc.classList.add('warn-link'); setTimeout(()=>{ if(mc.isConnected && !mc.disabled){ delete mc.dataset.armed; mc.classList.remove('warn-link'); mc.textContent='🏅 Issue certificate anyway'; } },5000); return; }
+      mc.classList.remove('warn-link'); adminSendCert(u, mc, man); };
     const ok=tr.querySelector('.m-ok'), rv=tr.querySelector('.m-rev');
     if(ok) ok.onclick=async()=>{ if(!sel.value) return alertIn(cell,'Choose an organisation first.'); try{ await Cloud.review(uid,'approved',sel.value); showCloudAdmin(); }catch(e){ alertIn(cell,e.message); } };
     if(rv) rv.onclick=async()=>{ if(!rv.dataset.armed){ rv.dataset.armed=1; rv.textContent='Tap again to confirm'; setTimeout(()=>{ if(rv.isConnected){ delete rv.dataset.armed; rv.textContent='Remove access'; } },3000); return; }
