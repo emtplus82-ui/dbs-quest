@@ -2709,9 +2709,7 @@ function certHTML(preview){
     <div class="c-abs col sum" style="top:76.6%"><div><b>${preview?NL:LEVELS.filter(l=>state.levels[l.id]&&state.levels[l.id].passed).length}/${NL}</b><span>Levels</span></div><div><b>${stars}/${NL*LIVES}</b><span>Stars</span></div><div><b>${avg}%</b><span>Avg. score</span></div></div>
     <div class="c-abs val" style="left:8.18%;width:20.01%;top:87.4%;text-align:center;font-size:1.75cqw">${date}</div>
     <div class="c-abs rule" style="top:90.58%;width:20.01%"></div>
-    <div class="c-abs rule" style="top:90.58%;left:39.23%;width:27.77%"></div>
     <div class="c-abs lbl" style="left:8.18%;width:20.01%;top:91.6%;text-align:center">Date</div>
-    <div class="c-abs lbl" style="left:39.23%;width:27.77%;top:91.6%;text-align:center">Instructor</div>
     <div class="c-abs cid">Certificate ID ${c.id}${preview?' · Preview':''}</div>
     <div class="c-abs c-foot">Revvity Proprietary Information</div>
   </div></div>`;
@@ -3357,7 +3355,7 @@ function showNewPassword(){
 }
 /* ---------- boot ---------- */
 /* ---------- Auto-update: the plain link always ends up on the newest version ---------- */
-const APP_BUILD = '20261209-084553';
+const APP_BUILD = '20261209-085930';
 const bootAt = Date.now();
 let updateShown = false;
 async function checkForUpdate(){
