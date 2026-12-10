@@ -1113,7 +1113,7 @@ select.f:focus,input.f:focus{outline:3px solid #ffeb0f;outline-offset:1px;border
 @media print{.cert-mail{display:none!important}}
 .ce-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px} .ce-msg .fb{display:inline-block;margin:0;padding:6px 10px}
 .rt.ptab .ce-send.link{white-space:nowrap;font-size:13px}
-#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,30px);opacity:0;background:#111;color:#fff;padding:12px 20px;border-radius:99px;font-weight:700;font-size:15px;z-index:9999;transition:.25s;pointer-events:none;max-width:90vw}
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,30px);opacity:0;background:#111;color:#fff;padding:12px 18px;border-radius:16px;font-weight:700;font-size:15px;line-height:1.4;z-index:9999;transition:.25s;pointer-events:none;width:max-content;max-width:min(560px,calc(100vw - 32px));box-shadow:0 8px 24px rgba(0,0,0,.25)}
 #toast.on{opacity:1;transform:translate(-50%,0)} #toast.bad{background:#c0283a}
 .ce-manual{background:#fff7e0;border:2px dashed #e0b040;border-radius:14px;padding:10px 14px}
 .ce-manual>div{flex:1 1 260px} .ce-manual small{display:block;color:#6b5a2a;font-size:13px}
@@ -3242,7 +3242,7 @@ function renderAdminProgress(P, D){
 }
 
 function toast(text, bad){ let t=document.getElementById('toast'); if(!t){ t=document.createElement('div'); t.id='toast'; t.setAttribute('role','status'); document.body.appendChild(t); }
-  t.className = bad ? 'bad on' : 'on'; t.textContent = text; clearTimeout(toast._t); toast._t = setTimeout(()=>t.classList.remove('on'), 4500); }
+  t.className = bad ? 'bad on' : 'on'; t.textContent = text; clearTimeout(toast._t); toast._t = setTimeout(()=>t.classList.remove('on'), bad ? 9000 : 4500); }
 // Admin can issue a certificate to a member who hasn't finished (for testing). Set to false to hide the option.
 const ALLOW_MANUAL_CERT = true;
 async function adminSendCert(u, btn, manual){
@@ -3355,7 +3355,7 @@ function showNewPassword(){
 }
 /* ---------- boot ---------- */
 /* ---------- Auto-update: the plain link always ends up on the newest version ---------- */
-const APP_BUILD = '20261209-085930';
+const APP_BUILD = '20261209-102948';
 const bootAt = Date.now();
 let updateShown = false;
 async function checkForUpdate(){
