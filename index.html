@@ -1128,6 +1128,12 @@ select.f:focus,input.f:focus{outline:3px solid #ffeb0f;outline-offset:1px;border
 .cert.v2 .c2-org{position:absolute;left:6.2%;width:54.2%;top:51.9%;font-size:1.3cqw;font-weight:500;letter-spacing:.12cqw;color:#6b6b73;text-transform:uppercase}
 .cert.v2 .c2-meta{position:absolute;left:6.2%;top:94.2%;font-size:.95cqw;color:#8a8a90;letter-spacing:.03cqw}
 @media print{#toast,#updBar{display:none!important}}
+.sl-member{margin:20px 0 0;font-size:17px;font-weight:600}
+.sl-member .link{font-size:17px;font-weight:800;margin-left:4px}
+.sl-member+.sl-admin{margin-top:8px}
+.sl-signin{position:fixed;top:14px;right:14px;z-index:60;background:#fff;color:#111;border:2px solid #111;border-radius:99px;padding:8px 16px;font:800 15px Lato,Arial,sans-serif;cursor:pointer;box-shadow:0 3px 0 #111}
+.sl-signin:hover{background:#111;color:#fff} .sl-signin:focus-visible{outline:3px solid #761aac;outline-offset:2px}
+body:not(.slides-on) .sl-signin{display:none}
 </style>
 </head>
 <body>
@@ -1140,7 +1146,7 @@ select.f:focus,input.f:focus{outline:3px solid #ffeb0f;outline-offset:1px;border
 /* Intro: draw the Revvity logo, type the tagline, then slide away (exit choreography follows revvityinteractive.com) */
 (function(){
   var pl=document.getElementById('preloader'), body=document.body;
-  if(location.hash.indexOf('nointro')>-1){ pl.remove(); return; }
+  if(location.hash.indexOf('nointro')>-1 || /signin|login/i.test(location.hash)){ pl.remove(); return; }
   body.classList.add('intro-on');
   var rm=false; try{ rm=matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
   var text='DBS Quest  ·  Become a Newborn Screening Hero', t=document.getElementById('twText'), k=0, done=false;
@@ -3010,6 +3016,7 @@ function partnerLogoHTML(cls){ return `<span class="${cls}">${PARTNER_LOGO?`<img
 
 function slideChrome(inner, n){
   return `<div class="sl-top"><div class="sl-partner">${PARTNER_LOGO?`<img src="${PARTNER_LOGO}" alt="Partner logo">`:PARTNER_LABEL}</div></div>
+    ${!state.player && !slideFromMap ? `<button class="sl-signin" id="slSignInTop">👤 Sign in</button>` : ''}
     <div class="sl-stage">${inner}</div>
 `;
 }
@@ -3023,7 +3030,8 @@ function slide1(){
       <p class="sl-lead a" style="--d:3">One tiny drop of blood can save a baby’s life.</p>
       <p class="sl-body a" style="--d:4">Learn how to collect a perfect Dried Blood Spot (DBS) on filter paper – step by step, through play. No boring lectures. Just real situations, real decisions, and real learning.</p>
       <div class="a" style="--d:5">${pill('Next','slNext')}</div>
-      <p class="sl-admin a" style="--d:6">${slideFromMap?'<button class="link" id="slMap">← Back to levels</button>':'<button class="link" id="adm">Admin sign-in</button>'}</p>
+      ${!slideFromMap && !state.player ? `<p class="sl-member a" style="--d:6">Already a member? <button class="link" id="slSignIn">Sign in</button></p>` : ''}
+      <p class="sl-admin a" style="--d:7">${slideFromMap?'<button class="link" id="slMap">← Back to levels</button>':'<button class="link" id="adm">Admin sign-in</button>'}</p>
     </div>
     <div class="s1-art"><span class="s1-glow"></span><img class="s1-hero" src="${WF.hero}" alt="DBS Quest hero: a blood drop wearing a cape"><span class="s1-spark k1"></span><span class="s1-spark k2"></span><span class="s1-spark k3"></span></div></div>`;
 }
@@ -3074,6 +3082,8 @@ function bindSlides(n){
   on('slStart',()=>go(2));
   on('slCont',()=>{ leaveSlides(); const fm=slideFromMap; slideFromMap=false; (fm||state.player) ? showMap() : showHero(); });
   on('adm',()=>{ leaveSlides(); showAdminLogin(); });
+  on('slSignIn',()=>{ leaveSlides(); showAuth('signin'); });
+  on('slSignInTop',()=>{ leaveSlides(); showAuth('signin'); });
   if(n===1){ // count-up stats + dart throw
     $app.querySelectorAll('[data-count]').forEach((el,i)=>setTimeout(()=>{ const to=+el.dataset.count; if(RM){ el.textContent=to; return; } const t0=performance.now(); const f=t=>{ const k=Math.min(1,(t-t0)/700); el.textContent=Math.round(to*(1-Math.pow(1-k,3))); if(k<1) requestAnimationFrame(f); }; requestAnimationFrame(f); }, 650+i*120));
   }
@@ -3349,7 +3359,7 @@ function showNewPassword(){
 }
 /* ---------- boot ---------- */
 /* ---------- Auto-update: the plain link always ends up on the newest version ---------- */
-const APP_BUILD = '20261210-061349';
+const APP_BUILD = '20261210-062736';
 const bootAt = Date.now();
 let updateShown = false;
 async function checkForUpdate(){
@@ -3383,6 +3393,7 @@ document.addEventListener('visibilitychange', () => { if(document.visibilityStat
     setTimeout(()=>toast('Couldn’t load the online service — check your internet connection, then refresh.', true), 800);
   }
   state = Store.load();
+  if(!state.player && /signin|login/i.test(location.hash)){ history.replaceState(null,'',location.pathname+location.search); return showAuth('signin'); }
   state.player ? (needsApproval() ? showPending() : showMap()) : showWelcome();
 })();
 </script>
