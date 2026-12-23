@@ -1053,7 +1053,7 @@ body.slides-on{--side:calc((100vw - 920px) / 2 - 28px)}
 .atabs button:hover{background:#f4f4f6} .atabs button.on{background:#111;color:#fff}
 .atabs .pend-badge{background:#e5484d;color:#fff}
 .schema-warn{margin-bottom:14px;line-height:1.5} .schema-warn code{background:#fff;padding:1px 5px;border-radius:5px}
-.tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:14px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
 .tile{border:0;text-align:left;background:#fff;border-radius:16px;padding:14px 16px;cursor:pointer;display:flex;flex-direction:column;gap:2px;border:2px solid transparent;font-family:Lato,Arial}
 .tile b{font:800 30px "Hanken Grotesk",Lato,Arial;line-height:1} .tile span{font-weight:700;font-size:14px;color:#3d3d42} .tile small{font-size:12.5px;color:#6b6b73}
 .tile.completed b{color:#1f7a2e} .tile.progress b{color:#b86a00} .tile.pending b{color:#c0283a}
@@ -1151,6 +1151,15 @@ body.slides-on .edu-note{max-width:920px}
 .bsum{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;background:radial-gradient(ellipse at 50% 0%,#3a3346 0%,#1c1824 80%);border-radius:16px;padding:12px}
 .bs{display:flex;flex-direction:column;align-items:center;text-align:center;color:#fff4c4}.bs b{font:800 24px/1 'Barlow Condensed',Arial,sans-serif;margin-top:2px}.bs small{font-size:11.5px;color:#d9d3e6}
 .bs-admins{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}.bs-admins span{background:#f3eefa;border-radius:99px;padding:5px 12px;font-size:13.5px}
+/* sneak preview */
+.pv{display:grid;grid-template-columns:120px minmax(0,1fr);gap:22px;align-items:start}
+.pv-badge{display:flex;justify-content:center;margin:6px 0 10px;padding:14px 0 8px;background:radial-gradient(ellipse at 50% 0%,#3a3346 0%,#1c1824 80%);border-radius:20px}
+.pv-code{text-transform:uppercase;letter-spacing:.14em;font-weight:800}
+.pv-next{margin-top:10px}
+.pvs-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:16px;align-items:start}
+.pvs-grid small{display:block;margin-top:4px}.pvs-state{padding-top:30px}
+.pvs-h{margin:18px 0 8px;font-size:20px;display:flex;align-items:center;gap:8px}
+@media (max-width:640px){.pv .actions .btn{flex:1 1 100%}.pv{grid-template-columns:1fr}.pv-art{display:none}.pvs-grid{grid-template-columns:1fr}.pvs-state{padding-top:0}}
 /* badges */
 .badge-btn{display:inline-flex;align-items:center;gap:8px;margin-top:12px;margin-left:6px}
 .badge-btn .bn{background:#e23a4e;color:#fff;border-radius:99px;font-size:12px;padding:1px 7px;font-weight:700}
@@ -1187,7 +1196,7 @@ body.slides-on .edu-note{max-width:920px}
 /* Intro: draw the Revvity logo, type the tagline, then slide away (exit choreography follows revvityinteractive.com) */
 (function(){
   var pl=document.getElementById('preloader'), body=document.body;
-  if(location.hash.indexOf('nointro')>-1 || /signin|login/i.test(location.hash)){ pl.remove(); return; }
+  if(location.hash.indexOf('nointro')>-1 || /signin|login|preview/i.test(location.hash)){ pl.remove(); return; }
   body.classList.add('intro-on');
   var rm=false; try{ rm=matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
   var text='DBS Quest  ·  Become a Newborn Screening Hero', t=document.getElementById('twText'), k=0, done=false;
@@ -1234,7 +1243,7 @@ const SupabaseCloud = (() => {
   const toUser = p => p && ({id:p.id, email:p.email, name:p.name, org:p.org, org_id:p.org_id||null, status:p.status||'approved', is_admin:!!p.is_admin, created:p.created_at, certEmailed:p.certificate_emailed_at||null, certManualAt:p.certificate_manual_at||null, certManualId:p.certificate_manual_id||'',
     rejectionRate: p.rejection_rate_band||p.rejection_rate_exact!=null ? {band:p.rejection_rate_band, exact:p.rejection_rate_exact, at:p.rejection_rate_at} : null});
   const nice = m => /invalid login/i.test(m) ? 'Incorrect email or password. Please try again.' : /already registered|already been registered/i.test(m) ? 'An account with this email already exists. Please sign in.' : /rate limit/i.test(m) ? 'Too many attempts — please wait a minute and try again.' : m;
-  const dbErr = e => new Error(/does not exist|could not find the function|schema cache/i.test(e.message||'') ? 'The database is missing an update. In Supabase → SQL Editor, run supabase/003_admin_security.sql, then try again.' : (e.message||String(e)));
+  const dbErr = e => new Error(/preview/i.test(e.message||'') && /does not exist|could not find|schema cache/i.test(e.message||'') ? 'The sneak preview isn’t set up in the database yet. In Supabase → SQL Editor, run supabase/006_preview.sql, then try again.' : /does not exist|could not find the function|schema cache/i.test(e.message||'') ? 'The database is missing an update. In Supabase → SQL Editor, run supabase/003_admin_security.sql, then try again.' : (e.message||String(e)));
   async function loadProfile(){
     const { data:{ user:u } } = await sb.auth.getUser(); if(!u){ user=null; return null; }
     let { data:p, error } = await sb.from('profiles').select('*').eq('id', u.id).maybeSingle();
@@ -1255,8 +1264,13 @@ const SupabaseCloud = (() => {
       try{ const { data:{ session } } = await sb.auth.getSession(); if(session) await loadProfile(); }catch(e){ console.warn('Cloud init', e); }
       if(!user) PARTNER_LOGO='';
     },
-    async register({name, org, org_id, email, password}){
-      const { data, error } = await sb.auth.signUp({ email, password, options:{ data:{ name, org, org_id:org_id||'' }, emailRedirectTo: location.origin + location.pathname } });
+    async previewInfo(){ const { data, error } = await sb.rpc('preview_info'); if(error) throw dbErr(error); return data||{open:false}; },
+    async checkPreviewCode(code){ const { data, error } = await sb.rpc('check_preview_code', { p_code:code }); if(error) throw dbErr(error); return !!data; },
+    async joinPreview(code){ const { data, error } = await sb.rpc('join_preview', { p_code:code }); if(error) throw new Error(error.message); if(user) user.status=data||user.status; return data; },
+    async adminPreviewGet(){ const { data, error } = await sb.from('preview_settings').select('code,closes_at,updated_at').eq('id',1).maybeSingle(); if(error) throw dbErr(error); return data; },
+    async adminPreviewSet(code, closesAt, clearClose){ const { data, error } = await sb.rpc('admin_preview_settings', { p_code:code||null, p_closes_at:closesAt||null, p_clear_close:!!clearClose }); if(error) throw new Error(error.message); return data; },
+    async register({name, org, org_id, email, password, preview_code}){
+      const { data, error } = await sb.auth.signUp({ email, password, options:{ data:Object.assign({ name, org, org_id:org_id||'' }, preview_code?{preview_code}:{}), emailRedirectTo: location.origin + location.pathname + (preview_code?'#preview':'') } });
       if(error) throw new Error(nice(error.message));
       if(!data.session) throw new Error('CHECK_EMAIL');
       await loadProfile(); return user;
@@ -1336,7 +1350,12 @@ const ServerCloud = (() => {
       if(token){ try{ await loadProfile(); }catch(e){ console.warn('Server init', e); } }
       if(!user) PARTNER_LOGO='';
     },
-    async register({name, org, org_id, email, password}){ const d = await call('POST','/auth/register',{name, org, org_id, email, password}); setToken(d.token); await loadProfile(); return user; },
+    async previewInfo(){ return call('GET','/preview/info'); },
+    async checkPreviewCode(code){ const d = await call('POST','/preview/check',{ code }); return !!(d && d.ok); },
+    async joinPreview(code){ const d = await call('POST','/preview/join',{ code }); if(user && d) user.status=d.status||user.status; return d && d.status; },
+    async adminPreviewGet(){ return call('GET','/admin/preview'); },
+    async adminPreviewSet(code, closesAt, clearClose){ return call('PUT','/admin/preview',{ code:code||null, closes_at:closesAt||null, clear_close:!!clearClose }); },
+    async register({name, org, org_id, email, password, preview_code}){ const d = await call('POST','/auth/register',{name, org, org_id, email, password, preview_code}); setToken(d.token); await loadProfile(); return user; },
     async signIn(email, password){ const d = await call('POST','/auth/login',{email, password}); setToken(d.token); await loadProfile(); return user; },
     async signOut(){ await this.flush(); try{ if(token) await call('POST','/auth/logout'); }catch(e){} setToken(null); user=null; PARTNER_LOGO=''; },
     async resetPassword(email){ await call('POST','/auth/forgot',{ email, redirect: location.origin + location.pathname }); },
@@ -1714,7 +1733,8 @@ function badgesFromProgress(u){
   const b = Object.assign({}, (u.st && u.st.badges) || {}), L = (u.st && u.st.levels) || {}, att = (u.att||[]).slice().sort((x,y)=>String(x.played_at).localeCompare(String(y.played_at)));
   const first = f => { const a=att.find(f); return a ? a.played_at : (u.last || null); };
   const add = (id, at) => { if(!b[id]) b[id] = { at, derived:true }; };
-  if(u.is_admin || u.status==='approved') add('welcome', u.created || null);
+  if(u.is_admin || u.status==='approved' || u.status==='preview') add('welcome', u.created || null);
+  if(u.st && u.st.preview && u.st.preview.completedAt) add('beta', u.st.preview.completedAt);
   LEVELS.forEach(l=>{ if(L[l.id] && L[l.id].passed && BADGE_ART['l'+l.id]) add('l'+l.id, first(a=>a.level===l.id && a.passed)); });
   if(LEVELS.some(l=>L[l.id] && L[l.id].passed && (L[l.id].bestStars||0)>=3)) add('flawless', first(a=>a.passed && a.lives>=3));
   if(LEVELS.every(l=>L[l.id] && L[l.id].passed)) add('hero', (u.st.certificate && u.st.certificate.issued) || first(a=>a.passed && a.level===NL));
@@ -1727,6 +1747,7 @@ function awardBadges(){
   const has = id => !!state.badges[id], L = state.levels||{}, now = new Date().toISOString(), fresh=[];
   const give = id => { if(!has(id)){ state.badges[id]={at:now, seen:false}; fresh.push(id); } };
   give('welcome');
+  if(state.preview && state.preview.completedAt) give('beta');
   LEVELS.forEach(l=>{ if(L[l.id]?.passed && BADGE_ART['l'+l.id]) give('l'+l.id); });
   if(LEVELS.some(l=>L[l.id]?.passed && (L[l.id].bestStars||0)>=3)) give('flawless');
   if(LEVELS.every(l=>L[l.id]?.passed)) give('hero');
@@ -1757,6 +1778,149 @@ function showBadges(){
       <b>${esc(x.name)}</b><small>${e?'Earned '+new Date(e.at).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):esc(x.how)}</small></div>`; }).join('')}</div></div>`;
   document.getElementById('cabBack').onclick=showMap;
   let ch=false; BADGES.forEach(x=>{ if(b[x.id] && !b[x.id].seen){ b[x.id].seen=true; ch=true; } }); if(ch) Store.save(state);
+}
+
+/* ---------- Conference sneak preview ----------
+   Link: …/dbs-quest/#preview  · Event code checked by the server.
+   Preview players (status 'preview') can only play the 5-question sampler.
+   Result is saved in state.preview → Beta Tester badge. */
+const PREVIEW_URL = () => location.origin + location.pathname + '#preview';
+function previewShell(inner, art='party'){ return header() + `<div class="card pv"><div class="pv-art">${mascot(art,104)}</div><div class="pv-main">${inner}</div></div>`; }
+async function showPreviewWelcome(){
+  if(!Cloud.on){ $app.innerHTML = previewShell(`<span class="tag">Sneak preview</span><h2>The sneak preview needs the online version</h2><p class="sub">Open the DBS Quest link from the booth on your phone.</p>`,'oops'); return; }
+  let info = {open:true};
+  try{ info = await Cloud.previewInfo(); }catch(e){ $app.innerHTML = previewShell(`<span class="tag">Sneak preview</span><h2>Sneak preview not available</h2><div class="fb no">${esc(e.message)}</div>`,'oops'); return; }
+  if(!info.open){ $app.innerHTML = previewShell(`<span class="tag">Sneak preview</span><h2>The sneak preview has closed</h2><p class="sub">Thanks for your interest! If you already signed up, sign in to see your Beta Tester badge.</p><div class="actions"><button class="btn" id="pvSi">Sign in</button></div>`,'happy');
+    document.getElementById('pvSi').onclick=()=>{ window._afterAuth='preview'; showAuth('signin'); }; return; }
+  $app.innerHTML = previewShell(`<span class="tag">Conference sneak preview</span>
+    <h2>Be one of the first to play DBS Quest</h2>
+    <p class="sub">Answer 5 quick questions — one from each level — and earn the <b>Beta Tester</b> badge. Keep your account: your badge stays with you when the full game launches.</p>
+    <div class="pv-badge">${badgeSVG('beta',120)}</div>
+    <form id="pf" novalidate>
+      <label class="f" for="pName">Name</label><input class="f" id="pName" autocomplete="name" placeholder="e.g. Tan Mei Ling">
+      <label class="f" for="pOrgSel">Organisation</label><select class="f" id="pOrgSel"><option value="">Loading organisations…</option></select>
+      <input class="f" id="pOrg" autocomplete="organization" placeholder="Type your organisation’s name" style="margin-top:8px" hidden>
+      <label class="f" for="pEmail">Email ID</label><input class="f" id="pEmail" type="email" autocomplete="email" placeholder="name@example.com">
+      <label class="f" for="pPw">Password</label><div class="pw"><input class="f" id="pPw" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters"><button type="button" class="pw-eye" id="pEye" aria-label="Show password">Show</button></div>
+      <label class="f" for="pPw2">Confirm password</label><input class="f" id="pPw2" type="password" autocomplete="new-password">
+      <label class="f" for="pCode">Event code</label><input class="f pv-code" id="pCode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Shown at the booth">
+      <div id="pErr"></div>
+      <div class="actions"><button class="btn big-btn coral" type="submit" id="pGo">Join the sneak preview <span class="arr">→</span></button></div>
+      <p class="auth-alt">Already have a DBS Quest account? <button class="link" type="button" id="pSi">Sign in</button></p>
+    </form>`);
+  const $=id=>document.getElementById(id), err=t=>{ $('pErr').innerHTML=`<div class="fb no">${t}</div>`; };
+  const osel=$('pOrgSel');
+  Cloud.orgNames().then(list=>{ osel.innerHTML='<option value="">Choose your organisation…</option>'+list.map(o=>`<option value="${o.id}">${esc(o.name)}</option>`).join('')+'<option value="__other">My organisation isn’t listed</option>'; })
+    .catch(()=>{ osel.innerHTML='<option value="__other">Type your organisation below</option>'; $('pOrg').hidden=false; });
+  osel.onchange=()=>{ $('pOrg').hidden = osel.value!=='__other'; if(osel.value==='__other') $('pOrg').focus(); };
+  $('pEye').onclick=()=>{ const i=$('pPw'), sh=i.type==='password'; i.type=sh?'text':'password'; $('pEye').textContent=sh?'Hide':'Show'; };
+  $('pSi').onclick=()=>{ window._afterAuth='preview'; showAuth('signin'); };
+  $('pf').onsubmit=async e=>{ e.preventDefault();
+    const name=$('pName').value.trim(), email=$('pEmail').value.trim(), pw=$('pPw').value, code=$('pCode').value.trim();
+    let org=$('pOrg').value.trim(), org_id='';
+    if(!name) return err('Please enter your name.');
+    if(osel.value && osel.value!=='__other'){ org_id=osel.value; org=osel.options[osel.selectedIndex].text; } else if(!osel.value) return err('Please choose your organisation.');
+    if(!org) return err('Please enter your organisation.');
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return err('Please enter a valid email address.');
+    if(pw.length<8) return err('Password must be at least 8 characters.'); if(pw!==$('pPw2').value) return err('Passwords don’t match.');
+    if(!code) return err('Please enter the event code shown at the booth.');
+    $('pGo').disabled=true;
+    try{ if(!(await Cloud.checkPreviewCode(code))){ $('pGo').disabled=false; return err('That event code isn’t right. Please check the code shown at the booth.'); }
+      await Accounts.register({name, org, org_id, email, password:pw, preview_code:code.toUpperCase()}); }
+    catch(x){ $('pGo').disabled=false;
+      if(x.message==='CHECK_EMAIL'){ $('pErr').innerHTML='<div class="fb ok"><strong>Almost there!</strong>We’ve sent a confirmation link to '+esc(email)+'. Open it, then sign in to start the preview.</div>'; return; }
+      return err(esc(x.message)); }
+    state=Store.load(); showPreviewHome(); };
+}
+async function showPreviewHome(){
+  if(!state.player || !Cloud.on) return showPreviewWelcome();
+  const u=Cloud.user||{}, pv=state.preview||{}, done=!!pv.completedAt, full=u.is_admin||u.status==='approved';
+  if(u.status==='rejected') return showPending();
+  if(done){
+    $app.innerHTML = previewShell(`<span class="tag">Sneak preview</span><h2>You’re a Beta Tester!</h2>
+      <div class="pv-badge">${badgeSVG('beta',170)}</div>
+      <p class="sub">You answered all 5 preview questions${pv.score!=null?` — <b>${pv.score} of ${pv.total||5} correct</b> on your ${pv.plays>1?'latest':'first'} try`:''}. Your Beta Tester badge is saved to your account.</p>
+      ${full?'<p class="sub">Your account has full access — carry on with the complete quest.</p>':'<div class="fb pv-next"><strong>What happens next</strong>The full game opens soon. An administrator will approve your account at launch, and your badge will be waiting for you.</div>'}
+      <div class="actions">${full?'<button class="btn coral" id="pvFull">Go to the full game →</button>':''}<button class="btn ghost" id="pvAgain">Play the preview again</button><button class="btn ghost" id="pvBadges">🎖️ My badges</button><button class="btn ghost" id="pvOut">Sign out</button></div>`);
+    const f=document.getElementById('pvFull'); if(f) f.onclick=()=>{ history.replaceState(null,'',location.pathname+location.search); showMap(); };
+    document.getElementById('pvAgain').onclick=startSampler; document.getElementById('pvBadges').onclick=showBadges;
+    document.getElementById('pvOut').onclick=async()=>{ await Accounts.signOut(); state=Store.load(); showPreviewWelcome(); };
+    setTimeout(()=>showBadgePopups(),500); return;
+  }
+  let info={open:true}; try{ info=await Cloud.previewInfo(); }catch(e){}
+  if(!info.open){ $app.innerHTML = previewShell(`<span class="tag">Sneak preview</span><h2>The sneak preview has closed</h2><p class="sub">${full?'You can carry on with the full game.':'The full game opens soon — an administrator will approve your account at launch.'}</p><div class="actions">${full?'<button class="btn" id="pvFull">Go to the full game →</button>':''}<button class="btn ghost" id="pvOut">Sign out</button></div>`,'happy');
+    const f=document.getElementById('pvFull'); if(f) f.onclick=()=>{ history.replaceState(null,'',location.pathname+location.search); showMap(); };
+    document.getElementById('pvOut').onclick=async()=>{ await Accounts.signOut(); state=Store.load(); showWelcome(); }; return; }
+  const needCode = u.status!=='preview';
+  $app.innerHTML = previewShell(`<span class="tag">Sneak preview</span><h2>Welcome, ${esc(u.name||state.player.name||'hero')}!</h2>
+    <p class="sub">Five questions, one from each level of DBS Quest. Answer all five to earn your Beta Tester badge.</p>
+    <ul class="list"><li><b>5 questions</b>Instant feedback after each answer.</li><li><b>No lives to lose</b>Every answer counts towards finishing — just do your best.</li><li><b>Earn the Beta Tester badge</b>It stays on your account when the full game launches.</li></ul>
+    ${needCode?`<label class="f" for="pvCode">Event code</label><input class="f pv-code" id="pvCode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Shown at the booth">`:''}
+    <div id="pvErr"></div>
+    <div class="actions"><button class="btn big-btn coral" id="pvGo">Start the preview <span class="arr">→</span></button><button class="btn ghost" id="pvOut">Sign out</button></div>`,'happy');
+  document.getElementById('pvOut').onclick=async()=>{ await Accounts.signOut(); state=Store.load(); showPreviewWelcome(); };
+  document.getElementById('pvGo').onclick=async()=>{ const b=document.getElementById('pvGo');
+    if(needCode){ const c=document.getElementById('pvCode').value.trim(); if(!c) return document.getElementById('pvErr').innerHTML='<div class="fb no">Please enter the event code shown at the booth.</div>';
+      b.disabled=true; try{ await Cloud.joinPreview(c); }catch(e){ b.disabled=false; return document.getElementById('pvErr').innerHTML=`<div class="fb no">${esc(e.message)}</div>`; } }
+    startSampler(); };
+}
+function startSampler(){
+  const pick = arr => arr[Math.floor(Math.random()*arr.length)];
+  const qs = LEVELS.map(l=>pick(l.steps.filter(s=>typeof s==='string' && MCQ[s])));
+  run = {lvl:{id:0, title:'Sneak preview', blurb:'', steps:qs}, i:0, answers:[], game:null, games:{}, started:Date.now(), preview:false, sampler:true, gameOnly:false, lives:LIVES, livesLost:[]};
+  nextStep();
+}
+function finishSampler(){
+  const total=run.answers.length, right=run.answers.filter(a=>a.ok).length, now=new Date().toISOString(), answers=run.answers;
+  const prev=state.preview||{};
+  state.preview = Object.assign({}, prev, { completedAt: prev.completedAt||now, lastAt: now, score: right, total, plays:(prev.plays||0)+1, seconds:Math.round((Date.now()-run.started)/1000) });
+  Store.save(state); awardBadges(); run=null;
+  $app.innerHTML = header() + `<div class="card result-card" style="text-align:center">${mascot('party',96)}<span class="tag">Sneak preview complete</span>
+    <div class="big" style="color:var(--ok)">${right}/${total}</div><p class="sub">questions correct</p>
+    <div class="banner ok">🎉 You answered all ${total} questions — the Beta Tester badge is yours!</div>
+    <div class="actions" style="justify-content:center;margin-top:22px"><button class="btn ghost" id="revAll">📋 Review my answers</button><button class="btn coral" id="pvCont">Continue →</button></div></div>`;
+  document.getElementById('revAll').onclick=()=>openReview('Sneak preview · this attempt', answers);
+  document.getElementById('pvCont').onclick=showPreviewHome;
+  setTimeout(confetti,350); setTimeout(()=>showBadgePopups(),1300);
+}
+/* Admin: settings card + preview players (Members tab) */
+function adminPreviewSection(D){
+  const pv = D.profiles.filter(u=>u.status==='preview' && !u.is_admin);
+  return `<section class="card asec" id="a-prev"><h2>Conference sneak preview</h2>
+    <p class="sub">Share <b>${esc(PREVIEW_URL())}</b> (or its QR code) at the booth. Visitors sign up with the event code, play 5 questions and earn the Beta Tester badge. They can’t open the full game until you approve them.</p>
+    <div class="pvs" id="pvs"><p class="sub">Loading settings…</p></div>
+    <h3 class="pvs-h">Preview players <span class="pend-badge">${pv.length}</span></h3>
+    ${!pv.length?'<p class="sub">No one has joined the preview yet.</p>':`<div class="tblwrap"><table class="rt"><thead><tr><th>Player</th><th>Organisation</th><th>Joined</th><th>Preview</th><th></th></tr></thead><tbody>
+      ${pv.map(u=>`<tr data-u="${u.id}"><td><b>${esc(u.name)}</b><small>${esc(u.email)}</small></td><td>${esc(u.orgLabel||u.org||'—')}</td><td>${fmtD(u.created)}</td>
+        <td>${u.st.preview&&u.st.preview.completedAt?`<span class="pill ok">Finished · ${u.st.preview.score}/${u.st.preview.total||5}</span>`:'<span class="pill amber">Not finished</span>'}</td>
+        <td><button class="link pv-ap">Approve for full game</button></td></tr>`).join('')}</tbody></table></div>
+      <div class="actions"><button class="btn" id="pvApAll">Approve all ${pv.length} preview player${pv.length>1?'s':''} for the full game</button><span id="pvApMsg" role="status"></span></div>`}
+  </section>`;
+}
+function bindAdminPreview(P, D){
+  const box=P.querySelector('#pvs'); if(!box) return;
+  const toLocal = iso => { if(!iso) return ''; const d=new Date(iso), z=n=>String(n).padStart(2,'0'); return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`; };
+  const paint = s => { const open = !s.closes_at || new Date(s.closes_at) > new Date();
+    box.innerHTML = `<div class="pvs-grid">
+      <div><label class="f" for="pvsCode">Event code</label><input class="f pv-code" id="pvsCode" value="${esc(s.code||'')}" autocomplete="off"><small class="sub">Not case-sensitive. At least 4 characters.</small></div>
+      <div><label class="f" for="pvsClose">Sign-ups close on</label><input class="f" id="pvsClose" type="datetime-local" value="${toLocal(s.closes_at)}"><small class="sub">${s.closes_at?`Your local time. ${open?'Open until then.':'Closed.'}`:'No closing date — open until you set one.'}</small></div>
+      <div class="pvs-state"><span class="pill ${open?'ok':'no'}">${open?'Open':'Closed'}</span></div></div>
+      <div class="actions"><button class="btn" id="pvsSave">Save</button><button class="btn ghost" id="pvsNow">Close now</button>${s.closes_at?'<button class="btn ghost" id="pvsClr">Remove closing date</button>':''}<span id="pvsMsg" role="status"></span></div>`;
+    const msg=(t,ok)=>{ document.getElementById('pvsMsg').innerHTML=`<span class="fb ${ok?'ok':'no'}" style="display:inline-block;margin:0">${esc(t)}</span>`; };
+    const save=async(code,close,clear)=>{ box.querySelectorAll('button,input').forEach(b=>b.disabled=true);
+      try{ const r=await Cloud.adminPreviewSet(code,close,clear); paint(r); msg('✓ Saved',true); }catch(e){ box.querySelectorAll('button,input').forEach(b=>b.disabled=false); msg(e.message); } };
+    document.getElementById('pvsSave').onclick=()=>{ const c=document.getElementById('pvsCode').value.trim(), v=document.getElementById('pvsClose').value;
+      if(c.length<4) return msg('The event code needs at least 4 characters.'); save(c, v?new Date(v).toISOString():null, !v); };
+    document.getElementById('pvsNow').onclick=()=>save(null, new Date().toISOString(), false);
+    const cl=document.getElementById('pvsClr'); if(cl) cl.onclick=()=>save(null,null,true); };
+  Cloud.adminPreviewGet().then(s=>paint(s||{code:'DBSQUEST'})).catch(e=>{ box.innerHTML=`<div class="fb no">${esc(e.message)}</div>`; });
+  P.querySelectorAll('#a-prev tbody tr').forEach(tr=>{ const b=tr.querySelector('.pv-ap'); b.onclick=async()=>{ b.disabled=true; b.textContent='Approving…';
+    try{ const u=D.profiles.find(x=>x.id===tr.dataset.u); await Cloud.review(u.id,'approved',u.org_id||null); showCloudAdmin(); }catch(e){ b.disabled=false; b.textContent='Approve for full game'; alertIn(tr.lastElementChild,e.message); } }; });
+  const all=P.querySelector('#pvApAll'); if(all) all.onclick=async()=>{
+    if(!all.dataset.armed){ all.dataset.armed=1; all.textContent='Tap again to confirm'; setTimeout(()=>{ if(all.isConnected && !all.disabled){ delete all.dataset.armed; all.textContent='Approve all preview players for the full game'; } },4000); return; }
+    all.disabled=true; const pv=D.profiles.filter(u=>u.status==='preview' && !u.is_admin); let n=0;
+    for(const u of pv){ try{ await Cloud.review(u.id,'approved',u.org_id||null); n++; all.textContent=`Approving… ${n}/${pv.length}`; }catch(e){ document.getElementById('pvApMsg').innerHTML=`<span class="fb no">${esc(u.email)}: ${esc(e.message)}</span>`; } }
+    showCloudAdmin(); };
 }
 
 /* ---------- Level map ---------- */
@@ -1840,9 +2004,9 @@ function bindAdminNav(){
 }
 function progressBar(){
   const n = run.lvl.steps.length;
-  return adminNav()+`<div class="prog"><button class="btn ghost" style="min-height:36px;padding:6px 12px" id="quit" aria-label="Exit level">✕</button><div class="bar"><i style="width:${(run.i/n)*100}%"></i></div><span class="count">${Math.min(run.i+1,n)} / ${n}</span><span class="lives" id="lives" aria-label="${run.lives} lives left">${heartsHTML(run.lives)}</span>${run.gameOnly?'':`<button class="rev-btn" id="rev" aria-label="Review answered questions">📋 Review <b>${run.answers.length}</b></button>`}</div>`;
+  return adminNav()+`<div class="prog"><button class="btn ghost" style="min-height:36px;padding:6px 12px" id="quit" aria-label="Exit level">✕</button><div class="bar"><i style="width:${(run.i/n)*100}%"></i></div><span class="count">${Math.min(run.i+1,n)} / ${n}</span>${run.sampler?'':`<span class="lives" id="lives" aria-label="${run.lives} lives left">${heartsHTML(run.lives)}</span>`}${run.gameOnly?'':`<button class="rev-btn" id="rev" aria-label="Review answered questions">📋 Review <b>${run.answers.length}</b></button>`}</div>`;
 }
-function bindQuit(){ bindAdminNav(); const r=document.getElementById('rev'); if(r) r.onclick=()=>openReview(`Level ${run.lvl.id} · this attempt`, run.answers); const q=document.getElementById('quit'); if(q) q.onclick=()=>{ if(q.dataset.armed){ const pv=run?.preview; run=null; pv?showAdmin():showMap(); return;} q.dataset.armed=1; q.textContent='Exit?'; setTimeout(()=>{if(q){delete q.dataset.armed;q.textContent='✕';}},2500); }; }
+function bindQuit(){ bindAdminNav(); const r=document.getElementById('rev'); if(r) r.onclick=()=>openReview(run.sampler?'Sneak preview · this attempt':`Level ${run.lvl.id} · this attempt`, run.answers); const q=document.getElementById('quit'); if(q) q.onclick=()=>{ if(q.dataset.armed){ const pv=run?.preview, sm=run?.sampler; run=null; sm?showPreviewHome():pv?showAdmin():showMap(); return;} q.dataset.armed=1; q.textContent='Exit?'; setTimeout(()=>{if(q){delete q.dataset.armed;q.textContent='✕';}},2500); }; }
 function nextStep(){
   const s = run.lvl.steps[run.i];
   if(s===undefined) return finishLevel();
@@ -2075,6 +2239,7 @@ function renderSequence(){
 
 /* ---------- Results ---------- */
 function finishLevel(){
+  if(run && run.sampler) return finishSampler();
   if(run.gameOnly){ const g=run.game; $app.innerHTML = header() + `<div class="card" style="text-align:center"><span class="tag">Preview · ${GAME_NAMES[g.name]}</span><div class="big" style="color:var(--ok)">${g.score}%</div><p class="sub" style="margin-top:10px">Challenge score (not saved).</p><div class="actions" style="justify-content:center"><button class="btn ghost" id="again">Play again</button><button class="btn" id="back">Back to admin</button></div></div>`;
     const id=run.lvl.id, gm=g.name; run=null; document.getElementById('again').onclick=()=>startLevel(id,{preview:true,gameOnly:gm}); document.getElementById('back').onclick=showAdmin; return; }
   const id = run.lvl.id, total = run.answers.length, right = run.answers.filter(a=>a.ok).length;
@@ -2772,11 +2937,11 @@ function setPartnerLogo(url){ PARTNER_LOGO=url||''; if(Cloud.on){ Cloud.setSetti
 const HEART = (on=true) => `<svg class="heart ${on?'on':'off'}" viewBox="0 0 24 22" aria-hidden="true"><path d="M12,21 C12,21 1.5,14.2 1.5,7.2 A5.4,5.4 0 0 1 12,4.6 A5.4,5.4 0 0 1 22.5,7.2 C22.5,14.2 12,21 12,21Z" fill="${on?'#d62839':'#e4e4ea'}" stroke="#1b1b1b" stroke-width="1.8" stroke-linejoin="round"/>${on?'<path d="M6,7.5 a3,3 0 0 1 3,-2.6" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".8"/>':''}</svg>`;
 function heartsHTML(n){ return [...Array(LIVES)].map((_,i)=>HEART(i<n)).join(''); }
 function loseLife(){
-  if(!run || run.lives<=0) return;
+  if(!run || run.lives<=0 || run.sampler) return;
   run.lives--;
   const el=document.getElementById('lives');
   if(el){ el.innerHTML=heartsHTML(run.lives); el.setAttribute('aria-label',run.lives+' lives left'); const h=el.querySelectorAll('.heart')[run.lives]; if(h){ h.classList.add('break'); } el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
-  if(run.lives<=0 && !run.preview) setTimeout(outOfLives, 900);
+  if(run.lives<=0 && !run.preview && !run.sampler) setTimeout(outOfLives, 900);
 }
 function outOfLives(){
   if(!run) return;
@@ -2856,6 +3021,7 @@ function showAuth(mode='signin'){
     }
     state=Store.load(); refreshPartnerLogo();
     if(window._afterAuth==='admin'){ window._afterAuth=null; return Admin.on ? showAdmin() : showAdminLogin(); }
+    if(window._afterAuth==='preview'){ window._afterAuth=null; return showPreviewHome(); }
     if(needsApproval()) return showPending();
     showMap(); };
 }
@@ -3310,6 +3476,7 @@ addEventListener('keydown',e=>{
 /* ---------- Approval: members wait until an admin approves them ---------- */
 const needsApproval = () => Cloud.on && Cloud.user && !Cloud.user.is_admin && Cloud.user.status!=='approved';
 function showPending(){
+  if((Cloud.user||{}).status==='preview') return showPreviewHome();
   const u=Cloud.user||{}, rej=u.status==='rejected';
   $app.innerHTML = header() + `<div class="card pend"><div class="pend-art">${mascot(rej?'oops':'happy',110)}</div><div>
     <span class="tag">${rej?'Registration not approved':'Almost there'}</span>
@@ -3355,11 +3522,11 @@ async function loadAdmin(){
     u.manualOnly = !!u.certManualAt && !(u.st.certificate && u.st.certificate.issued) && u.cleared!==NL;
     u.played = u.att.length || Object.values(lv).some(x=>x && x.attempts);
     u.badges = badgesFromProgress(u);
-    u.phase = u.is_admin ? 'admin' : u.status==='pending' ? 'pending' : u.status==='rejected' ? 'rejected' : u.completed ? 'completed' : u.played ? 'progress' : 'notstarted';
+    u.phase = u.is_admin ? 'admin' : u.status==='preview' ? 'preview' : u.status==='pending' ? 'pending' : u.status==='rejected' ? 'rejected' : u.completed ? 'completed' : u.played ? 'progress' : 'notstarted';
   });
   return { orgs, orgById, profiles:d.profiles, attempts:d.attempts, schemaErr };
 }
-const PHASE = { completed:['ok','🏅 Completed'], progress:['mid','In progress'], notstarted:['grey','Not started'], pending:['no','Awaiting approval'], rejected:['no','Access removed'], admin:['ok','Admin'] };
+const PHASE = { preview:['amber','🎟️ Preview'], completed:['ok','🏅 Completed'], progress:['mid','In progress'], notstarted:['grey','Not started'], pending:['no','Awaiting approval'], rejected:['no','Access removed'], admin:['ok','Admin'] };
 const phasePill = u => `<span class="pill ${PHASE[u.phase][0]}">${PHASE[u.phase][1]}</span>`;
 const fmtD = d => d && d!==true ? new Date(d).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}) : '';
 const logoBox = (o, cls='') => `<div class="plogo-prev ${cls}">${o && o.logo ? `<img src="${o.logo}" alt="${esc(o.name)} logo">` : '<span>Logo</span>'}</div>`;
@@ -3399,11 +3566,11 @@ function renderAdminProgress(P, D){
       ${tile('completed', n('completed'), 'Completed the game', active?Math.round(n('completed')/active*100)+'% of approved':'')}
       ${tile('progress', n('progress'), 'In progress')}
       ${tile('notstarted', n('notstarted'), 'Not started')}
-      ${tile('pending', n('pending'), 'Awaiting approval')}</div>
+      ${tile('pending', n('pending'), 'Awaiting approval')}${n('preview')?tile('preview', n('preview'), 'Sneak preview', 'Not yet approved for the full game'):''}</div>
     <section class="card asec"><div class="pfilt">
       <input class="f" id="pq" type="search" placeholder="Search name or email…">
       <select class="f" id="po"><option value="">All organisations</option>${D.orgs.map(o=>`<option value="${o.id}">${esc(o.name)}</option>`).join('')}<option value="__none">No organisation yet</option></select>
-      <select class="f" id="ps"><option value="all">Everyone</option><option value="completed">Completed</option><option value="progress">In progress</option><option value="notstarted">Not started</option><option value="pending">Awaiting approval</option><option value="rejected">Access removed</option></select>
+      <select class="f" id="ps"><option value="all">Everyone</option><option value="completed">Completed</option><option value="progress">In progress</option><option value="notstarted">Not started</option><option value="pending">Awaiting approval</option><option value="preview">Sneak preview</option><option value="rejected">Access removed</option></select>
       <button class="btn ghost" id="pcsv">⬇ Download CSV</button></div>
       <p class="sub" id="pcount"></p>
       <div class="tblwrap"><table class="rt ptab"><thead><tr><th>Trainee</th><th>Organisation</th><th>Status</th><th>Rejection rate</th>${LEVELS.map(l=>`<th class="lvh" title="${esc(l.title)}">L${l.id}</th>`).join('')}<th>Cleared</th><th>Badges</th><th>Completed on</th><th>Certificate</th><th>Last active</th></tr></thead><tbody id="pbody"></tbody></table></div>
@@ -3482,7 +3649,7 @@ function renderAdminMembers(P, D){
   const opts = (sel, typed) => { const match = sel ? null : D.orgs.find(o=>o.name.trim().toLowerCase()===(typed||'').trim().toLowerCase());
     const v = sel || (match && match.id) || '';
     return `<option value="">${D.orgs.length?'Choose organisation…':'No organisations yet'}</option>${D.orgs.map(o=>`<option value="${o.id}" ${o.id===v?'selected':''}>${esc(o.name)}</option>`).join('')}${typed&&!match&&!sel?`<option value="__new">＋ Create “${esc(typed)}”</option>`:''}`; };
-  P.innerHTML = `<section class="card asec" id="a-pend"><h2>Waiting for approval${pend.length?` <span class="pend-badge">${pend.length}</span>`:''}</h2>
+  P.innerHTML = adminPreviewSection(D) + `<section class="card asec" id="a-pend"><h2>Waiting for approval${pend.length?` <span class="pend-badge">${pend.length}</span>`:''}</h2>
       <p class="sub">New members can’t play until you approve them. Choose their organisation — and change its logo if needed — then press Approve.</p>
       <div id="cloudPending">${!pend.length?'<p class="sub">No one is waiting for approval.</p>':`<div class="pend-rows">${pend.map(u=>`<div class="pr" data-u="${u.id}">
         <div><b>${esc(u.name)}</b><span>${esc(u.email)} · registered ${fmtD(u.created)}</span><span>Organisation they typed: <i>${esc(u.org||'—')}</i></span><span>Rejection rate: ${rrLabel(u.rejectionRate)}</span></div>
@@ -3496,6 +3663,7 @@ function renderAdminMembers(P, D){
         <td>${phasePill(u)}</td><td class="m-acts">${!u.is_admin && u.status==='approved' ? (u.completed ? `<button class="link m-cert">📧 Email certificate</button>` : ALLOW_MANUAL_CERT ? `<button class="link m-cert m-cert-man" title="${u.cleared}/${NL} levels cleared — certificate will be marked “issued by admin”">${u.manualOnly?'📧 Email certificate again':'🏅 Issue certificate anyway'}</button>` : '') : ''}
           ${u.is_admin?'':u.status==='approved'?`<button class="link m-rev">Remove access</button>`:`<button class="link m-ok">Approve</button>`}</td></tr>`).join('')}
       </tbody></table></div></section>`;
+  bindAdminPreview(P, D);
   // pending rows
   P.querySelectorAll('.pr').forEach(r=>{ const uid=r.dataset.u, u=pend.find(x=>x.id===uid), sel=r.querySelector('.pr-org'), up=r.querySelector('.pr-up');
     const paint=()=>{ const o=D.orgById[sel.value]; r.querySelector('.pr-logo').innerHTML = sel.value ? logoBox(o||{name:u.org}, 'sm') : '';
@@ -3570,7 +3738,7 @@ function showNewPassword(){
 }
 /* ---------- boot ---------- */
 /* ---------- Auto-update: the plain link always ends up on the newest version ---------- */
-const APP_BUILD = '20261223-042644';
+const APP_BUILD = '20261223-044220';
 const bootAt = Date.now();
 let updateShown = false;
 async function checkForUpdate(){
@@ -3604,6 +3772,7 @@ document.addEventListener('visibilitychange', () => { if(document.visibilityStat
     setTimeout(()=>toast('Couldn’t load the online service — check your internet connection, then refresh.', true), 800);
   }
   state = Store.load();
+  if(/preview/i.test(location.hash)) return state.player ? showPreviewHome() : showPreviewWelcome();
   if(!state.player && /signin|login/i.test(location.hash)){ history.replaceState(null,'',location.pathname+location.search); return showAuth('signin'); }
   state.player ? (needsApproval() ? showPending() : showMap()) : showWelcome();
 })();
