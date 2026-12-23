@@ -1144,6 +1144,12 @@ body.slides-on .edu-note{max-width:920px}
 .p-edu{display:none}
 @media print{.edu-note{display:none!important}.p-edu{display:block!important;font-size:9pt;color:#444;border:1px solid #ccc;border-radius:3mm;padding:3mm 4mm;margin:0 0 5mm}}
 @media (max-width:600px){.edu-note{margin:14px 12px 6px;font-size:12px}}
+.bdc{white-space:nowrap}
+.pdet-badges{margin:10px 0 14px}.pdet-badges>b{display:block;margin-bottom:6px}
+.pdet-badges>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));max-width:740px;white-space:normal;gap:8px 4px;background:radial-gradient(ellipse at 50% 0%,#3a3346 0%,#1c1824 80%);border-radius:14px;padding:10px 8px}
+.pb{display:flex;flex-direction:column;align-items:center;min-width:0;gap:1px;text-align:center;color:#fff4c4}.pdet-badges .pb small{font-size:11px;font-weight:700;line-height:1.15;color:#fff4c4!important;display:block}.pdet-badges .pb.off small{color:#a9a2b8!important}.pb i{font-size:10.5px;color:#c9c3d6;font-style:normal}.pb.off small{color:#a9a2b8}
+.bsum{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;background:radial-gradient(ellipse at 50% 0%,#3a3346 0%,#1c1824 80%);border-radius:16px;padding:12px}
+.bs{display:flex;flex-direction:column;align-items:center;text-align:center;color:#fff4c4}.bs b{font:800 24px/1 'Barlow Condensed',Arial,sans-serif;margin-top:2px}.bs small{font-size:11.5px;color:#d9d3e6}
 /* badges */
 .badge-btn{display:inline-flex;align-items:center;gap:8px;margin-top:12px;margin-left:6px}
 .badge-btn .bn{background:#e23a4e;color:#fff;border-radius:99px;font-size:12px;padding:1px 7px;font-weight:700}
@@ -1717,7 +1723,7 @@ function awardBadges(){
 function unseenBadges(){ const b=state.badges||{}; return BADGES.filter(x=>b[x.id] && !b[x.id].seen).map(x=>x.id); }
 // Pop-up for newly earned badges, one after another
 function showBadgePopups(after){
-  const q=unseenBadges(); if(!q.length || document.getElementById('bpop')) { if(after) after(); return; }
+  const q=unseenBadges(); if(!q.length || document.getElementById('bpop') || !(document.getElementById('badgeBtn') || document.querySelector('.result-card'))) { if(after) after(); return; }
   const id=q[0], b=BADGES.find(x=>x.id===id);
   const ov=document.createElement('div'); ov.className='bpop-bg'; ov.id='bpop';
   ov.innerHTML=`<div class="bpop" role="dialog" aria-modal="true" aria-labelledby="bpT"><div class="bpop-rays" aria-hidden="true"></div>
@@ -3385,21 +3391,25 @@ function renderAdminProgress(P, D){
       <select class="f" id="ps"><option value="all">Everyone</option><option value="completed">Completed</option><option value="progress">In progress</option><option value="notstarted">Not started</option><option value="pending">Awaiting approval</option><option value="rejected">Access removed</option></select>
       <button class="btn ghost" id="pcsv">⬇ Download CSV</button></div>
       <p class="sub" id="pcount"></p>
-      <div class="tblwrap"><table class="rt ptab"><thead><tr><th>Trainee</th><th>Organisation</th><th>Status</th><th>Rejection rate</th>${LEVELS.map(l=>`<th class="lvh" title="${esc(l.title)}">L${l.id}</th>`).join('')}<th>Cleared</th><th>Completed on</th><th>Certificate</th><th>Last active</th></tr></thead><tbody id="pbody"></tbody></table></div>
+      <div class="tblwrap"><table class="rt ptab"><thead><tr><th>Trainee</th><th>Organisation</th><th>Status</th><th>Rejection rate</th>${LEVELS.map(l=>`<th class="lvh" title="${esc(l.title)}">L${l.id}</th>`).join('')}<th>Cleared</th><th>Badges</th><th>Completed on</th><th>Certificate</th><th>Last active</th></tr></thead><tbody id="pbody"></tbody></table></div>
       <p class="sub lv-key"><span class="lv ok">✓</span> cleared (★ = best stars) &nbsp; <span class="lv try">2×</span> tried, not cleared yet (last score) &nbsp; <span class="lv none">—</span> not played. Click a trainee to see every attempt.</p></section>
     <section class="card asec"><h2>Sample rejection rate at sign-up</h2><p class="sub">What each trainee selected when they registered.</p>
       <div class="rr-break">${[...RR_BANDS, ['','Not answered']].map(([k,l])=>{ const c=ppl.filter(u=>k ? (u.rejectionRate&&u.rejectionRate.band)===k : !(u.rejectionRate&&RR_BANDS.some(b=>b[0]===u.rejectionRate.band))).length, pc=ppl.length?Math.round(c/ppl.length*100):0;
         return `<div class="rrb"><span>${l}</span><div class="rrb-bar"><i style="width:${pc}%"></i></div><b>${c}</b><small>${pc}%</small></div>`; }).join('')}</div></section>
+    <section class="card asec"><h2>Badges earned</h2><p class="sub">How many trainees have earned each badge.</p>
+      <div class="bsum">${BADGES.map(b=>{ const c=ppl.filter(u=>u.st&&u.st.badges&&u.st.badges[b.id]).length; return `<div class="bs">${badgeSVG(b.id,72,{locked:!c})}<b>${c}</b><small>${esc(b.name)}</small></div>`; }).join('')}</div></section>
     <section class="card asec" id="pmiss"></section>`;
+  const bOf = u => BADGES.filter(b=>u.st.badges && u.st.badges[b.id]);
   const lvCell = (u,l) => { const s=u.st.levels && u.st.levels[l.id];
     if(!s || !s.attempts) return '<td class="lv none">—</td>';
     return s.passed ? `<td class="lv ok" title="Cleared · best ${s.best}% · ${s.attempts} attempt${s.attempts>1?'s':''}">✓<small>${'★'.repeat(s.bestStars||0)}</small></td>`
                     : `<td class="lv try" title="Not cleared yet · last score ${s.lastScore}% · ${s.attempts} attempt${s.attempts>1?'s':''}">${s.attempts}×<small>${s.lastScore}%</small></td>`; };
-  const detail = u => `<tr class="pdet"><td colspan="${8+NL}"><div class="pdet-in">
+  const detail = u => `<tr class="pdet"><td colspan="${9+NL}"><div class="pdet-in">
       <div class="pdet-meta"><span><b>Email ID</b>${esc(u.email)}</span><span><b>Registered</b>${fmtD(u.created)}</span><span><b>Rejection rate (at sign-up)</b>${rrLabel(u.rejectionRate)}</span>${u.certId?`<span><b>Certificate</b>${esc(u.certId)}</span><span><b>Certificate emailed</b><i class="ce-date">${u.certEmailed||(u.st.certificate&&u.st.certificate.emailedAt)?fmtD(u.certEmailed||u.st.certificate.emailedAt):'Not yet'}</i></span>`:''}</div>
       ${u.completed && u.status==='approved' ? `<div class="ce-row"><button class="btn ce-send" data-u="${u.id}">📧 Email certificate to ${esc(u.email)}</button><span class="ce-msg" role="status"></span></div>`
         : u.status==='approved' && ALLOW_MANUAL_CERT ? `<div class="ce-row ce-manual"><div><b>${u.manualOnly?`Certificate issued by admin on ${fmtD(u.certManualAt)} (${esc(u.certManualId)})`:'Not finished yet'}</b><small>${u.cleared}/${NL} levels cleared. ${u.manualOnly?'You can email it again.':'You can still issue the certificate for testing — it will be marked “issued by admin”.'}</small></div>
             <button class="btn ghost ce-manual-go" data-u="${u.id}">${u.manualOnly?'📧 Email certificate again':'🏅 Issue certificate anyway'}</button><span class="ce-msg" role="status"></span></div>` : ''}
+      <div class="pdet-badges"><b>Badges · ${bOf(u).length} of ${BADGES.length}</b><div>${BADGES.map(b=>{ const e=u.st.badges&&u.st.badges[b.id]; return `<span class="pb ${e?'':'off'}" title="${esc(b.name)} — ${e?'earned '+fmtD(e.at):esc(b.how)}">${badgeSVG(b.id,58,{locked:!e})}<small>${esc(b.name)}</small><i>${e?fmtD(e.at):'Not yet'}</i></span>`; }).join('')}</div></div>
       ${u.att.length ? `<table class="rt sm"><thead><tr><th>Date</th><th>Level</th><th>Questions</th><th>Challenge</th><th>Overall</th><th>Result</th><th>Time</th></tr></thead><tbody>${u.att.map(a=>`<tr><td>${new Date(a.played_at).toLocaleString()}</td><td>${a.level}</td><td>${a.mcq}%</td><td>${LEVELS[a.level-1]&&gameOf(LEVELS[a.level-1])?a.game+'%':'—'}</td><td><b>${a.overall}%</b></td><td>${a.passed?'<span class="pill ok">Cleared</span>':'<span class="pill no">Not yet</span>'}</td><td>${Math.floor((a.seconds||0)/60)}m ${(a.seconds||0)%60}s</td></tr>`).join('')}</tbody></table>` : '<p class="sub">No attempts yet.</p>'}
     </div></td></tr>`;
   const filt = () => { const q=document.getElementById('pq').value.trim().toLowerCase(), o=document.getElementById('po').value, st=document.getElementById('ps').value;
@@ -3407,8 +3417,8 @@ function renderAdminProgress(P, D){
   const draw = () => { const list=filt(), tb=document.getElementById('pbody');
     document.getElementById('pcount').textContent = `Showing ${list.length} of ${ppl.length} trainee${ppl.length===1?'':'s'}`;
     document.querySelectorAll('.tile').forEach(t=>t.classList.toggle('on', t.dataset.f===document.getElementById('ps').value));
-    tb.innerHTML = !list.length ? `<tr><td colspan="${8+NL}" class="sub">No trainees match.</td></tr>` : list.map(u=>`<tr class="prow" data-u="${u.id}" tabindex="0"><td><b>${esc(u.name)}</b><small>${esc(u.email)}</small></td><td>${u.orgLabel?esc(u.orgLabel):`<span class="sub">${u.org?esc(u.org)+' (typed)':'—'}</span>`}</td><td>${phasePill(u)}</td><td class="rrc">${rrLabel(u.rejectionRate)}</td>${LEVELS.map(l=>lvCell(u,l)).join('')}
-      <td><div class="mini"><i style="width:${u.cleared/NL*100}%"></i></div>${u.cleared}/${NL}</td><td>${u.completed?`<b class="okc">${fmtD(u.completed)||'Yes'}</b>`:'—'}</td><td>${u.completed && u.status==='approved' ? `<button class="link ce-send" data-u="${u.id}" title="Email the certificate PDF to ${esc(u.email)}">📧 ${u.certEmailed||(u.st.certificate&&u.st.certificate.emailedAt)?'Resend':'Email'}</button>` : u.manualOnly ? `<span class="pill amber" title="Issued by an admin on ${fmtD(u.certManualAt)} — not earned in the game">Issued by admin</span>` : '—'}</td><td>${fmtD(u.last)||'—'}</td></tr>`).join('');
+    tb.innerHTML = !list.length ? `<tr><td colspan="${9+NL}" class="sub">No trainees match.</td></tr>` : list.map(u=>`<tr class="prow" data-u="${u.id}" tabindex="0"><td><b>${esc(u.name)}</b><small>${esc(u.email)}</small></td><td>${u.orgLabel?esc(u.orgLabel):`<span class="sub">${u.org?esc(u.org)+' (typed)':'—'}</span>`}</td><td>${phasePill(u)}</td><td class="rrc">${rrLabel(u.rejectionRate)}</td>${LEVELS.map(l=>lvCell(u,l)).join('')}
+      <td><div class="mini"><i style="width:${u.cleared/NL*100}%"></i></div>${u.cleared}/${NL}</td><td class="bdc" title="${esc(bOf(u).map(b=>b.name).join(', ')||'No badges yet')}">${bOf(u).length?`🎖️ <b>${bOf(u).length}</b>/${BADGES.length}`:'—'}</td><td>${u.completed?`<b class="okc">${fmtD(u.completed)||'Yes'}</b>`:'—'}</td><td>${u.completed && u.status==='approved' ? `<button class="link ce-send" data-u="${u.id}" title="Email the certificate PDF to ${esc(u.email)}">📧 ${u.certEmailed||(u.st.certificate&&u.st.certificate.emailedAt)?'Resend':'Email'}</button>` : u.manualOnly ? `<span class="pill amber" title="Issued by an admin on ${fmtD(u.certManualAt)} — not earned in the game">Issued by admin</span>` : '—'}</td><td>${fmtD(u.last)||'—'}</td></tr>`).join('');
     tb.onclick=e=>{ const b=e.target.closest('.ce-send'); if(b){ e.stopPropagation(); adminSendCert(ppl.find(u=>u.id===b.dataset.u), b); return; }
       const m=e.target.closest('.ce-manual-go'); if(m){ e.stopPropagation(); const u=ppl.find(x=>x.id===m.dataset.u);
         if(!u.manualOnly && !m.dataset.armed){ m.dataset.armed=1; m.textContent=`Tap again to confirm — ${u.name.split(' ')[0]||'they'} cleared only ${u.cleared}/${NL} levels`; m.classList.add('warn'); setTimeout(()=>{ if(m.isConnected && !m.disabled){ delete m.dataset.armed; m.classList.remove('warn'); m.textContent='🏅 Issue certificate anyway'; } },5000); return; }
@@ -3418,10 +3428,10 @@ function renderAdminProgress(P, D){
   ['pq','po','ps'].forEach(id=>document.getElementById(id).oninput=draw);
   P.querySelectorAll('.tile').forEach(t=>t.onclick=()=>{ document.getElementById('ps').value=t.dataset.f; draw(); });
   document.getElementById('pcsv').onclick = () => {
-    const rows=[['Name','Email ID','Organisation','Status','Registered','Rejection rate (at sign-up)',...LEVELS.map(l=>`Level ${l.id}`),'Levels cleared','Completed the game','Completed on','Certificate ID','Certificate emailed','Certificate issued by admin','Last active']];
+    const rows=[['Name','Email ID','Organisation','Status','Registered','Rejection rate (at sign-up)',...LEVELS.map(l=>`Level ${l.id}`),'Levels cleared','Badges earned','Completed the game','Completed on','Certificate ID','Certificate emailed','Certificate issued by admin','Last active']];
     filt().forEach(u=>rows.push([u.name,u.email,u.orgLabel||u.org||'',PHASE[u.phase][1].replace('🏅 ',''),fmtD(u.created),rrLabel(u.rejectionRate).replace(/<[^>]+>/g,''),
       ...LEVELS.map(l=>{ const s=u.st.levels&&u.st.levels[l.id]; return !s||!s.attempts?'Not played':s.passed?`Cleared (${s.bestStars||0} stars, best ${s.best}%)`:`Not yet (${s.attempts} tries, last ${s.lastScore}%)`; }),
-      `${u.cleared}/${NL}`, u.completed?'Yes':'No', fmtD(u.completed), u.certId, fmtD(u.certEmailed||(u.st.certificate&&u.st.certificate.emailedAt)), u.certManualAt?'Yes – '+fmtD(u.certManualAt):'', fmtD(u.last)]));
+      `${u.cleared}/${NL}`, bOf(u).map(b=>b.name).join('; '), u.completed?'Yes':'No', fmtD(u.completed), u.certId, fmtD(u.certEmailed||(u.st.certificate&&u.st.certificate.emailedAt)), u.certManualAt?'Yes – '+fmtD(u.certManualAt):'', fmtD(u.last)]));
     const csv=rows.map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\r\n');
     const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'})); a.download=`dbs-quest-progress-${new Date().toISOString().slice(0,10)}.csv`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); };
   draw();
@@ -3544,7 +3554,7 @@ function showNewPassword(){
 }
 /* ---------- boot ---------- */
 /* ---------- Auto-update: the plain link always ends up on the newest version ---------- */
-const APP_BUILD = '20261223-035430';
+const APP_BUILD = '20261223-040820';
 const bootAt = Date.now();
 let updateShown = false;
 async function checkForUpdate(){
