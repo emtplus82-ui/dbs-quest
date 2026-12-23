@@ -1154,6 +1154,7 @@ body.slides-on .edu-note{max-width:920px}
 /* sneak preview */
 .pv{display:grid;grid-template-columns:120px minmax(0,1fr);gap:22px;align-items:start}
 .pv-badge{display:flex;justify-content:center;margin:6px 0 10px;padding:14px 0 8px;background:radial-gradient(ellipse at 50% 0%,#3a3346 0%,#1c1824 80%);border-radius:20px}
+.pv-org{margin:10px 0 0;font-size:14px}
 .pv-code{text-transform:uppercase;letter-spacing:.14em;font-weight:800}
 .pv-next{margin-top:10px}
 .pvs-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:16px;align-items:start}
@@ -1798,28 +1799,24 @@ async function showPreviewWelcome(){
     <div class="pv-badge">${badgeSVG('beta',120)}</div>
     <form id="pf" novalidate>
       <label class="f" for="pName">Name</label><input class="f" id="pName" autocomplete="name" placeholder="e.g. Tan Mei Ling">
-      <label class="f" for="pOrgSel">Organisation</label><select class="f" id="pOrgSel"><option value="">Loading organisations…</option></select>
-      <input class="f" id="pOrg" autocomplete="organization" placeholder="Type your organisation’s name" style="margin-top:8px" hidden>
+      <label class="f" for="pOrg">Your organisation</label><input class="f" id="pOrg" autocomplete="organization" list="pOrgList" placeholder="Where you work, e.g. City General Hospital"><datalist id="pOrgList"></datalist>
       <label class="f" for="pEmail">Email ID</label><input class="f" id="pEmail" type="email" autocomplete="email" placeholder="name@example.com">
       <label class="f" for="pPw">Password</label><div class="pw"><input class="f" id="pPw" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters"><button type="button" class="pw-eye" id="pEye" aria-label="Show password">Show</button></div>
       <label class="f" for="pPw2">Confirm password</label><input class="f" id="pPw2" type="password" autocomplete="new-password">
       <label class="f" for="pCode">Event code</label><input class="f pv-code" id="pCode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Shown at the booth">
+      <p class="sub pv-org">For the preview you’ll be placed in the <b>Revvity Demo</b> group. We keep your organisation so you can be moved to it when the full game launches.</p>
       <div id="pErr"></div>
       <div class="actions"><button class="btn big-btn coral" type="submit" id="pGo">Join the sneak preview <span class="arr">→</span></button></div>
       <p class="auth-alt">Already have a DBS Quest account? <button class="link" type="button" id="pSi">Sign in</button></p>
     </form>`);
   const $=id=>document.getElementById(id), err=t=>{ $('pErr').innerHTML=`<div class="fb no">${t}</div>`; };
-  const osel=$('pOrgSel');
-  Cloud.orgNames().then(list=>{ osel.innerHTML='<option value="">Choose your organisation…</option>'+list.map(o=>`<option value="${o.id}">${esc(o.name)}</option>`).join('')+'<option value="__other">My organisation isn’t listed</option>'; })
-    .catch(()=>{ osel.innerHTML='<option value="__other">Type your organisation below</option>'; $('pOrg').hidden=false; });
-  osel.onchange=()=>{ $('pOrg').hidden = osel.value!=='__other'; if(osel.value==='__other') $('pOrg').focus(); };
+  Cloud.orgNames().then(list=>{ $('pOrgList').innerHTML=list.filter(o=>!/revvity demo/i.test(o.name)).map(o=>`<option value="${esc(o.name)}">`).join(''); }).catch(()=>{});
   $('pEye').onclick=()=>{ const i=$('pPw'), sh=i.type==='password'; i.type=sh?'text':'password'; $('pEye').textContent=sh?'Hide':'Show'; };
   $('pSi').onclick=()=>{ window._afterAuth='preview'; showAuth('signin'); };
   $('pf').onsubmit=async e=>{ e.preventDefault();
     const name=$('pName').value.trim(), email=$('pEmail').value.trim(), pw=$('pPw').value, code=$('pCode').value.trim();
-    let org=$('pOrg').value.trim(), org_id='';
+    const org=$('pOrg').value.trim(), org_id='';   // the server puts preview players in the Revvity Demo group and keeps this as their workplace
     if(!name) return err('Please enter your name.');
-    if(osel.value && osel.value!=='__other'){ org_id=osel.value; org=osel.options[osel.selectedIndex].text; } else if(!osel.value) return err('Please choose your organisation.');
     if(!org) return err('Please enter your organisation.');
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return err('Please enter a valid email address.');
     if(pw.length<8) return err('Password must be at least 8 characters.'); if(pw!==$('pPw2').value) return err('Passwords don’t match.');
@@ -1887,11 +1884,11 @@ function finishSampler(){
 function adminPreviewSection(D){
   const pv = D.profiles.filter(u=>u.status==='preview' && !u.is_admin);
   return `<section class="card asec" id="a-prev"><h2>Conference sneak preview</h2>
-    <p class="sub">Share <b>${esc(PREVIEW_URL())}</b> (or its QR code) at the booth. Visitors sign up with the event code, play 5 questions and earn the Beta Tester badge. They can’t open the full game until you approve them.</p>
+    <p class="sub">Share <b>${esc(PREVIEW_URL())}</b> (or its QR code) at the booth. Visitors sign up with the event code, play 5 questions and earn the Beta Tester badge. They can’t open the full game until you approve them. Preview players are placed in the <b>Revvity Demo</b> organisation; “Works at” is the organisation they typed, so you can move them to it in <i>All members</i> below.</p>
     <div class="pvs" id="pvs"><p class="sub">Loading settings…</p></div>
     <h3 class="pvs-h">Preview players <span class="pend-badge">${pv.length}</span></h3>
-    ${!pv.length?'<p class="sub">No one has joined the preview yet.</p>':`<div class="tblwrap"><table class="rt"><thead><tr><th>Player</th><th>Organisation</th><th>Joined</th><th>Preview</th><th></th></tr></thead><tbody>
-      ${pv.map(u=>`<tr data-u="${u.id}"><td><b>${esc(u.name)}</b><small>${esc(u.email)}</small></td><td>${esc(u.orgLabel||u.org||'—')}</td><td>${fmtD(u.created)}</td>
+    ${!pv.length?'<p class="sub">No one has joined the preview yet.</p>':`<div class="tblwrap"><table class="rt"><thead><tr><th>Player</th><th>Works at</th><th>Group</th><th>Joined</th><th>Preview</th><th></th></tr></thead><tbody>
+      ${pv.map(u=>`<tr data-u="${u.id}"><td><b>${esc(u.name)}</b><small>${esc(u.email)}</small></td><td>${esc(u.org||'—')}</td><td>${esc(u.orgLabel||'—')}</td><td>${fmtD(u.created)}</td>
         <td>${u.st.preview&&u.st.preview.completedAt?`<span class="pill ok">Finished · ${u.st.preview.score}/${u.st.preview.total||5}</span>`:'<span class="pill amber">Not finished</span>'}</td>
         <td><button class="link pv-ap">Approve for full game</button></td></tr>`).join('')}</tbody></table></div>
       <div class="actions"><button class="btn" id="pvApAll">Approve all ${pv.length} preview player${pv.length>1?'s':''} for the full game</button><span id="pvApMsg" role="status"></span></div>`}
@@ -3738,7 +3735,7 @@ function showNewPassword(){
 }
 /* ---------- boot ---------- */
 /* ---------- Auto-update: the plain link always ends up on the newest version ---------- */
-const APP_BUILD = '20261223-044220';
+const APP_BUILD = '20261223-071837';
 const bootAt = Date.now();
 let updateShown = false;
 async function checkForUpdate(){
