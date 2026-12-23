@@ -1150,6 +1150,7 @@ body.slides-on .edu-note{max-width:920px}
 .pb{display:flex;flex-direction:column;align-items:center;min-width:0;gap:1px;text-align:center;color:#fff4c4}.pdet-badges .pb small{font-size:11px;font-weight:700;line-height:1.15;color:#fff4c4!important;display:block}.pdet-badges .pb.off small{color:#a9a2b8!important}.pb i{font-size:10.5px;color:#c9c3d6;font-style:normal}.pb.off small{color:#a9a2b8}
 .bsum{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;background:radial-gradient(ellipse at 50% 0%,#3a3346 0%,#1c1824 80%);border-radius:16px;padding:12px}
 .bs{display:flex;flex-direction:column;align-items:center;text-align:center;color:#fff4c4}.bs b{font:800 24px/1 'Barlow Condensed',Arial,sans-serif;margin-top:2px}.bs small{font-size:11.5px;color:#d9d3e6}
+.bs-admins{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}.bs-admins span{background:#f3eefa;border-radius:99px;padding:5px 12px;font-size:13.5px}
 /* badges */
 .badge-btn{display:inline-flex;align-items:center;gap:8px;margin-top:12px;margin-left:6px}
 .badge-btn .bn{background:#e23a4e;color:#fff;border-radius:99px;font-size:12px;padding:1px 7px;font-weight:700}
@@ -1707,6 +1708,18 @@ function badgeSVG(id, size=120, opt={}){
   if(opt.locked) body=`<g filter="url(#sg-gray)" opacity=".42">${body}</g><circle cx="120" cy="110" r="26" fill="#1d1530" stroke="#fff" stroke-width="2"/><rect x="108" y="108" width="24" height="19" rx="3" fill="#fff"/><path d="M113 108 v-6 q0-8 7-8 q7 0 7 8 v6" fill="none" stroke="#fff" stroke-width="3.5"/>`;
   return `<svg class="badge-svg" width="${size}" height="${Math.round(size*250/240)}" viewBox="0 0 240 250" style="overflow:visible" role="img" aria-label="${esc(b.name)} badge${opt.locked?' (not yet earned)':''}">${body}</svg>`;
 }
+// Admin view: badges a member has earned — saved ones plus any their progress already qualifies for
+// (so people who haven't opened the updated game yet still show them). Dates come from their attempts.
+function badgesFromProgress(u){
+  const b = Object.assign({}, (u.st && u.st.badges) || {}), L = (u.st && u.st.levels) || {}, att = (u.att||[]).slice().sort((x,y)=>String(x.played_at).localeCompare(String(y.played_at)));
+  const first = f => { const a=att.find(f); return a ? a.played_at : (u.last || null); };
+  const add = (id, at) => { if(!b[id]) b[id] = { at, derived:true }; };
+  if(u.is_admin || u.status==='approved') add('welcome', u.created || null);
+  LEVELS.forEach(l=>{ if(L[l.id] && L[l.id].passed && BADGE_ART['l'+l.id]) add('l'+l.id, first(a=>a.level===l.id && a.passed)); });
+  if(LEVELS.some(l=>L[l.id] && L[l.id].passed && (L[l.id].bestStars||0)>=3)) add('flawless', first(a=>a.passed && a.lives>=3));
+  if(LEVELS.every(l=>L[l.id] && L[l.id].passed)) add('hero', (u.st.certificate && u.st.certificate.issued) || first(a=>a.passed && a.level===NL));
+  return b;
+}
 // Works out which badges the current player has earned; returns the ids that are new.
 function awardBadges(){
   if(!state || !state.player) return [];
@@ -2182,6 +2195,7 @@ function bindAdminTabs(){ $app.querySelectorAll('.atabs [data-tab]').forEach(b=>
 function showAdmin(tab){
   if(typeof tab==='string') adminTab=tab;
   if(!Admin.on) return showAdminLogin();
+  if(state && state.player){ try{ awardBadges(); }catch(e){} }
   if(Cloud.on && adminTab!=='content') return showCloudAdmin();
   const att = (state.attempts||[]).slice().reverse();
   const req = KIT.filter(i=>i.need), dis = KIT.filter(i=>!i.need);
@@ -3340,6 +3354,7 @@ async function loadAdmin(){
     u.certId = (u.st.certificate && u.st.certificate.id) || u.certManualId || '';
     u.manualOnly = !!u.certManualAt && !(u.st.certificate && u.st.certificate.issued) && u.cleared!==NL;
     u.played = u.att.length || Object.values(lv).some(x=>x && x.attempts);
+    u.badges = badgesFromProgress(u);
     u.phase = u.is_admin ? 'admin' : u.status==='pending' ? 'pending' : u.status==='rejected' ? 'rejected' : u.completed ? 'completed' : u.played ? 'progress' : 'notstarted';
   });
   return { orgs, orgById, profiles:d.profiles, attempts:d.attempts, schemaErr };
@@ -3396,10 +3411,11 @@ function renderAdminProgress(P, D){
     <section class="card asec"><h2>Sample rejection rate at sign-up</h2><p class="sub">What each trainee selected when they registered.</p>
       <div class="rr-break">${[...RR_BANDS, ['','Not answered']].map(([k,l])=>{ const c=ppl.filter(u=>k ? (u.rejectionRate&&u.rejectionRate.band)===k : !(u.rejectionRate&&RR_BANDS.some(b=>b[0]===u.rejectionRate.band))).length, pc=ppl.length?Math.round(c/ppl.length*100):0;
         return `<div class="rrb"><span>${l}</span><div class="rrb-bar"><i style="width:${pc}%"></i></div><b>${c}</b><small>${pc}%</small></div>`; }).join('')}</div></section>
-    <section class="card asec"><h2>Badges earned</h2><p class="sub">How many trainees have earned each badge.</p>
-      <div class="bsum">${BADGES.map(b=>{ const c=ppl.filter(u=>u.st&&u.st.badges&&u.st.badges[b.id]).length; return `<div class="bs">${badgeSVG(b.id,72,{locked:!c})}<b>${c}</b><small>${esc(b.name)}</small></div>`; }).join('')}</div></section>
+    <section class="card asec"><h2>Badges earned</h2><p class="sub">How many people have earned each badge — trainees and admins. Click a trainee in the table above to see their badges.</p>
+      <div class="bsum">${BADGES.map(b=>{ const c=D.profiles.filter(u=>u.badges&&u.badges[b.id]).length; return `<div class="bs">${badgeSVG(b.id,72,{locked:!c})}<b>${c}</b><small>${esc(b.name)}</small></div>`; }).join('')}</div>
+      ${(()=>{ const ad=D.profiles.filter(u=>u.is_admin); return ad.length?`<div class="bs-admins"><b>Admins</b>${ad.map(u=>{ const m=BADGES.filter(b=>u.badges&&u.badges[b.id]); return `<span title="${esc(m.map(b=>b.name).join(', ')||'No badges yet')}">${esc(u.name||u.email)} · 🎖️ ${m.length}/${BADGES.length}</span>`; }).join('')}</div>`:''; })()}</section>
     <section class="card asec" id="pmiss"></section>`;
-  const bOf = u => BADGES.filter(b=>u.st.badges && u.st.badges[b.id]);
+  const bOf = u => BADGES.filter(b=>u.badges && u.badges[b.id]);
   const lvCell = (u,l) => { const s=u.st.levels && u.st.levels[l.id];
     if(!s || !s.attempts) return '<td class="lv none">—</td>';
     return s.passed ? `<td class="lv ok" title="Cleared · best ${s.best}% · ${s.attempts} attempt${s.attempts>1?'s':''}">✓<small>${'★'.repeat(s.bestStars||0)}</small></td>`
@@ -3409,7 +3425,7 @@ function renderAdminProgress(P, D){
       ${u.completed && u.status==='approved' ? `<div class="ce-row"><button class="btn ce-send" data-u="${u.id}">📧 Email certificate to ${esc(u.email)}</button><span class="ce-msg" role="status"></span></div>`
         : u.status==='approved' && ALLOW_MANUAL_CERT ? `<div class="ce-row ce-manual"><div><b>${u.manualOnly?`Certificate issued by admin on ${fmtD(u.certManualAt)} (${esc(u.certManualId)})`:'Not finished yet'}</b><small>${u.cleared}/${NL} levels cleared. ${u.manualOnly?'You can email it again.':'You can still issue the certificate for testing — it will be marked “issued by admin”.'}</small></div>
             <button class="btn ghost ce-manual-go" data-u="${u.id}">${u.manualOnly?'📧 Email certificate again':'🏅 Issue certificate anyway'}</button><span class="ce-msg" role="status"></span></div>` : ''}
-      <div class="pdet-badges"><b>Badges · ${bOf(u).length} of ${BADGES.length}</b><div>${BADGES.map(b=>{ const e=u.st.badges&&u.st.badges[b.id]; return `<span class="pb ${e?'':'off'}" title="${esc(b.name)} — ${e?'earned '+fmtD(e.at):esc(b.how)}">${badgeSVG(b.id,58,{locked:!e})}<small>${esc(b.name)}</small><i>${e?fmtD(e.at):'Not yet'}</i></span>`; }).join('')}</div></div>
+      <div class="pdet-badges"><b>Badges · ${bOf(u).length} of ${BADGES.length}</b><div>${BADGES.map(b=>{ const e=u.badges&&u.badges[b.id]; return `<span class="pb ${e?'':'off'}" title="${esc(b.name)} — ${e?'earned'+(e.at?' '+fmtD(e.at):''):esc(b.how)}">${badgeSVG(b.id,58,{locked:!e})}<small>${esc(b.name)}</small><i>${e?(fmtD(e.at)||'Earned'):'Not yet'}</i></span>`; }).join('')}</div></div>
       ${u.att.length ? `<table class="rt sm"><thead><tr><th>Date</th><th>Level</th><th>Questions</th><th>Challenge</th><th>Overall</th><th>Result</th><th>Time</th></tr></thead><tbody>${u.att.map(a=>`<tr><td>${new Date(a.played_at).toLocaleString()}</td><td>${a.level}</td><td>${a.mcq}%</td><td>${LEVELS[a.level-1]&&gameOf(LEVELS[a.level-1])?a.game+'%':'—'}</td><td><b>${a.overall}%</b></td><td>${a.passed?'<span class="pill ok">Cleared</span>':'<span class="pill no">Not yet</span>'}</td><td>${Math.floor((a.seconds||0)/60)}m ${(a.seconds||0)%60}s</td></tr>`).join('')}</tbody></table>` : '<p class="sub">No attempts yet.</p>'}
     </div></td></tr>`;
   const filt = () => { const q=document.getElementById('pq').value.trim().toLowerCase(), o=document.getElementById('po').value, st=document.getElementById('ps').value;
@@ -3554,7 +3570,7 @@ function showNewPassword(){
 }
 /* ---------- boot ---------- */
 /* ---------- Auto-update: the plain link always ends up on the newest version ---------- */
-const APP_BUILD = '20261223-040820';
+const APP_BUILD = '20261223-042644';
 const bootAt = Date.now();
 let updateShown = false;
 async function checkForUpdate(){
