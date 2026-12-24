@@ -1285,7 +1285,10 @@ const SupabaseCloud = (() => {
         try{ const j = await error.context.json(); if(j && j.error){ msg = j.error; c = j.code||''; } }catch(e){}
         if(/failed to send a request|not found|404/i.test(msg)) msg = 'Quick sign-in isn’t switched on yet — the preview-access function needs to be deployed.';
         const x = new Error(msg); x.code = c; throw x; }
-      const { error:ve } = await sb.auth.verifyOtp({ token_hash:data.token_hash, type:'magiclink' });
+      let d = data; if(typeof d==='string'){ try{ d=JSON.parse(d); }catch(e){} }
+      if(!d || !d.token_hash){ const said = d && (d.message||d.error) ? ` It replied: “${String(d.message||d.error).slice(0,120)}”.` : '';
+        throw new Error('The preview-access function answered, but not with a sign-in token.' + said + ' Please make sure it contains the code from preview-access.ts and has been deployed.'); }
+      const { error:ve } = await sb.auth.verifyOtp({ token_hash:d.token_hash, type:'magiclink' });
       if(ve) throw new Error('Could not sign you in: ' + nice(ve.message));
       await loadProfile(); return user; },
     async claimAccount({name, password}){
@@ -1848,7 +1851,8 @@ async function showPreviewWelcome(){
     const b=$('pGo'); b.disabled=true; b.innerHTML='Just a moment…';
     try{ await Cloud.quickPreview({email, org, code}); }
     catch(x){ b.disabled=false; b.innerHTML=`${info.open?'Start the sneak preview':'Continue'} <span class="arr">→</span>`;
-      if(x.code==='HAS_PASSWORD') return err(esc(x.message)+' <button class="link" type="button" onclick="window._afterAuth=\'preview\';showAuth(\'signin\')">Sign in</button>');
+      if(x.code==='HAS_PASSWORD'){ $('pErr').innerHTML=`<div class="fb no"><strong>This email is already registered</strong>It was set up with a password before, so it can’t use the quick sneak-preview sign-in. Sign in with that password — or use a different email for the sneak preview.<div class="actions" style="margin-top:10px"><button class="btn" type="button" id="pPwSi">Sign in with password</button></div></div>`;
+        $('pPwSi').onclick=()=>{ window._afterAuth='preview'; showAuth('signin'); setTimeout(()=>{ const f=document.getElementById('aEmail'); if(f){ f.value=email; const pw=document.getElementById('aPw'); if(pw) pw.focus(); } },50); }; return; }
       return err(esc(x.message)); }
     state=Store.load(); showPreviewHome(); };
 }
@@ -3823,7 +3827,7 @@ function showNewPassword(){
 }
 /* ---------- boot ---------- */
 /* ---------- Auto-update: the plain link always ends up on the newest version ---------- */
-const APP_BUILD = '20261223-154147';
+const APP_BUILD = '20261224-014726';
 const bootAt = Date.now();
 let updateShown = false;
 async function checkForUpdate(){
