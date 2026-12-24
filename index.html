@@ -1256,7 +1256,7 @@ const SupabaseCloud = (() => {
     if(!p){ p = {id:u.id, email:u.email, name:u.user_metadata?.name||'', org:u.user_metadata?.org||''}; }
     user = toUser(p);
     PARTNER_LOGO = '';
-    if(user.org_id){ const { data:o } = await sb.from('organisations').select('name,logo').eq('id', user.org_id).maybeSingle(); if(o){ user.orgName=o.name; if(user.status==='approved'||user.is_admin) PARTNER_LOGO=o.logo||''; } }
+    if(user.org_id){ const { data:o } = await sb.from('organisations').select('name,logo').eq('id', user.org_id).maybeSingle(); if(o){ user.orgName=o.name; if(user.status==='approved'||user.status==='preview'||user.is_admin) PARTNER_LOGO=o.logo||''; } }
     const { data:pr } = await sb.from('progress').select('state').eq('user_id', u.id).maybeSingle();
     try{ localStorage.setItem(progKey(user.email), JSON.stringify(pr && pr.state && Object.keys(pr.state).length ? pr.state : {player:null, levels:{}, attempts:[]})); }catch(e){}
     return user;
@@ -1373,7 +1373,7 @@ const ServerCloud = (() => {
     if(!token){ user=null; return null; }
     const d = await call('GET', '/me');
     user = toUser(d.profile); PARTNER_LOGO = '';
-    if(d.org){ user.orgName = d.org.name; if(user.status==='approved'||user.is_admin) PARTNER_LOGO = d.org.logo||''; }
+    if(d.org){ user.orgName = d.org.name; if(user.status==='approved'||user.status==='preview'||user.is_admin) PARTNER_LOGO = d.org.logo||''; }
     try{ localStorage.setItem(progKey(user.email), JSON.stringify(d.progress && Object.keys(d.progress).length ? d.progress : {player:null, levels:{}, attempts:[]})); }catch(e){}
     return user;
   }
@@ -1859,7 +1859,7 @@ async function showPreviewWelcome(){
       if(x.code==='HAS_PASSWORD'){ $('pErr').innerHTML=`<div class="fb no"><strong>This email is already registered</strong>It was set up with a password before, so it can’t use the quick sneak-preview sign-in. Sign in with that password — or use a different email for the sneak preview.<div class="actions" style="margin-top:10px"><button class="btn" type="button" id="pPwSi">Sign in with password</button></div></div>`;
         $('pPwSi').onclick=()=>{ window._afterAuth='preview'; showAuth('signin'); setTimeout(()=>{ const f=document.getElementById('aEmail'); if(f){ f.value=email; const pw=document.getElementById('aPw'); if(pw) pw.focus(); } },50); }; return; }
       return err(esc(x.message)); }
-    state=Store.load(); showPreviewHome(); };
+    state=Store.load(); refreshPartnerLogo(); showPreviewHome(); };
 }
 async function showPreviewHome(){
   if(!state.player || !Cloud.on) return showPreviewWelcome();
@@ -3873,7 +3873,7 @@ function showNewPassword(){
 }
 /* ---------- boot ---------- */
 /* ---------- Auto-update: the plain link always ends up on the newest version ---------- */
-const APP_BUILD = '20261224-021354';
+const APP_BUILD = '20261224-022705';
 const bootAt = Date.now();
 let updateShown = false;
 async function checkForUpdate(){
