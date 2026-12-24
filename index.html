@@ -1156,6 +1156,7 @@ body.slides-on .edu-note{max-width:920px}
 .pv-badge{display:flex;justify-content:center;margin:6px 0 10px;padding:14px 0 8px;background:radial-gradient(ellipse at 50% 0%,#3a3346 0%,#1c1824 80%);border-radius:20px}
 .list li.carried b{color:var(--ok)}
 .al-row{display:flex;gap:12px;align-items:flex-start;padding:10px 0;cursor:pointer}.al-row input{width:20px;height:20px;margin-top:2px;accent-color:#761aac;flex:none}.al-row span{display:flex;flex-direction:column;gap:2px}.al-row small{color:#666}.al-to{margin-top:6px}
+.link.m-del{color:#b4232c;display:block;margin-top:6px}.link.m-del.danger{font-weight:800;background:#fde4e6;border-radius:6px;padding:2px 6px}
 .pv-org{margin:10px 0 0;font-size:14px}
 .pv-code{text-transform:uppercase;letter-spacing:.14em;font-weight:800}
 .pv-next{margin-top:10px}
@@ -1328,6 +1329,8 @@ const SupabaseCloud = (() => {
     async setMemberOrg(uid, org_id){ const { error } = await sb.rpc('set_member_org', { p_user:uid, p_org:org_id||null }); if(error) throw dbErr(error); if(user && uid===user.id) await loadProfile(); },
     async review(uid, status, org_id){ const { error } = await sb.rpc('review_member', { p_user:uid, p_status:status, p_org:org_id||null }); if(error) throw dbErr(error); if(user && uid===user.id) await loadProfile(); },
     async setSetting(key, value){ const { error } = await sb.from('app_settings').upsert({ key, value, updated_at:new Date().toISOString() }); if(error) throw error; },
+    async deleteMember(id){ const { error } = await sb.rpc('admin_delete_member', { p_user:id });
+      if(error){ if(/could not find|does not exist|schema cache/i.test(error.message||'')) throw new Error('Deleting members isn’t set up yet. In Supabase → SQL Editor, run supabase/010_delete_member.sql, then try again.'); throw new Error(error.message); } },
     async alertSettings(){
       const [s, a, p] = await Promise.all([ sb.from('app_settings').select('value').eq('key','signup_alerts').maybeSingle(), sb.from('admin_emails').select('email'), sb.from('profiles').select('email').eq('is_admin',true) ]);
       let cfg={on:true, preview:false}; try{ if(s.data && s.data.value) cfg=Object.assign(cfg, JSON.parse(s.data.value)); }catch(e){}
@@ -1416,6 +1419,7 @@ const ServerCloud = (() => {
     async review(uid, status, org_id){ await call('POST','/admin/members/'+encodeURIComponent(uid)+'/review',{ status, org_id:org_id||null }); if(user && uid===user.id) await loadProfile(); },
     async setSetting(key, value){ await call('PUT','/admin/settings/'+encodeURIComponent(key),{ value }); },
     async alertSettings(){ return call('GET','/admin/alerts'); },
+    async deleteMember(id){ return call('DELETE','/admin/members/'+encodeURIComponent(id)); },
     async saveAlertSettings(cfg){ return this.setSetting('signup_alerts', JSON.stringify({ on:!!cfg.on, preview:!!cfg.preview })); },
     async testAlert(){ return call('POST','/admin/alerts/test',{}); },
     async adminData(){ const d = await call('GET','/admin/data'); return { profiles:(d.profiles||[]).map(toUser), progress:d.progress||[], attempts:d.attempts||[] }; }
@@ -1952,7 +1956,7 @@ function adminPreviewSection(D){
     ${!pv.length?'<p class="sub">No one has joined the preview yet.</p>':`<div class="tblwrap"><table class="rt"><thead><tr><th>Player</th><th>Works at</th><th>Group</th><th>Joined</th><th>Preview</th><th></th></tr></thead><tbody>
       ${pv.map(u=>`<tr data-u="${u.id}"><td><b>${esc(u.name)}</b><small>${esc(u.email)}</small></td><td>${esc(u.org||'—')}</td><td>${esc(u.orgLabel||'—')}</td><td>${fmtD(u.created)}</td>
         <td>${u.st.preview&&u.st.preview.completedAt?`<span class="pill ok">Finished · ${u.st.preview.score}/${u.st.preview.total||5}</span>`:'<span class="pill amber">Not finished</span>'}</td>
-        <td><button class="link pv-ap">Approve for full game</button></td></tr>`).join('')}</tbody></table></div>
+        <td class="m-acts"><button class="link pv-ap">Approve for full game</button><button class="link m-del" data-email="${esc(u.email)}">🗑 Delete</button></td></tr>`).join('')}</tbody></table></div>
       <div class="actions"><button class="btn" id="pvApAll">Approve all ${pv.length} preview player${pv.length>1?'s':''} for the full game</button><span id="pvApMsg" role="status"></span></div>`}
   </section>`;
 }
@@ -3743,16 +3747,25 @@ function renderAdminMembers(P, D){
         <div><b>${esc(u.name)}</b><span>${esc(u.email)} · registered ${fmtD(u.created)}</span><span>Organisation they typed: <i>${esc(u.org||'—')}</i></span><span>Rejection rate: ${rrLabel(u.rejectionRate)}</span></div>
         <div class="pr-logo"></div>
         <div class="pr-act"><select class="f pr-org" aria-label="Organisation for ${esc(u.name)}">${opts(u.org_id,u.org)}</select>
-          <div class="row"><label class="btn ghost pr-up" hidden>⬆ <span>Change logo</span><input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden></label><button class="btn ghost pr-no">Reject</button><button class="btn pr-ok">Approve</button></div></div></div>`).join('')}</div>`}</div></section>
+          <div class="row"><label class="btn ghost pr-up" hidden>⬆ <span>Change logo</span><input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden></label><button class="btn ghost pr-no">Reject</button><button class="btn pr-ok">Approve</button></div><button class="link m-del" data-email="${esc(u.email)}">🗑 Delete account</button></div></div>`).join('')}</div>`}</div></section>
     <section class="card asec"><h2>All members</h2><p class="sub">Change anyone’s organisation at any time — the change saves straight away and their logo updates the next time they open the game. Assign yourself to an organisation to see its logo too.</p>
       <div class="tblwrap"><table class="rt mem"><thead><tr><th>Member</th><th>Registered</th><th>Rejection rate</th><th>Organisation</th><th>Status</th><th></th></tr></thead><tbody>
       ${others.map(u=>`<tr data-u="${u.id}"><td><b>${esc(u.name)}</b><small>${esc(u.email)}</small></td><td>${fmtD(u.created)}</td><td class="rrc">${rrLabel(u.rejectionRate)}</td>
         <td><div class="mem-org">${logoBox(u.orgObj,'xs')}<select class="f m-org" aria-label="Organisation for ${esc(u.name)}">${opts(u.org_id,'')}</select></div>${!u.org_id&&u.org?`<small class="sub">Typed: ${esc(u.org)}</small>`:''}</td>
         <td>${phasePill(u)}</td><td class="m-acts">${!u.is_admin && u.status==='approved' ? (u.completed ? `<button class="link m-cert">📧 Email certificate</button>` : ALLOW_MANUAL_CERT ? `<button class="link m-cert m-cert-man" title="${u.cleared}/${NL} levels cleared — certificate will be marked “issued by admin”">${u.manualOnly?'📧 Email certificate again':'🏅 Issue certificate anyway'}</button>` : '') : ''}
-          ${u.is_admin?'':u.status==='approved'?`<button class="link m-rev">Remove access</button>`:`<button class="link m-ok">Approve</button>`}</td></tr>`).join('')}
+          ${u.is_admin?'':u.status==='approved'?`<button class="link m-rev">Remove access</button>`:`<button class="link m-ok">Approve</button>`}${u.is_admin||u.id===(Cloud.user||{}).id?'':`<button class="link m-del" data-email="${esc(u.email)}">🗑 Delete</button>`}</td></tr>`).join('')}
       </tbody></table></div></section>`;
   bindAdminPreview(P, D);
   bindAlerts(P);
+  // delete a member (two taps; can't be undone)
+  P.querySelectorAll('.m-del').forEach(b=>{ b.onclick=async()=>{
+    const row=b.closest('[data-u]'), id=row.dataset.u, em=b.dataset.email;
+    if(!b.dataset.armed){ P.querySelectorAll('.m-del[data-armed]').forEach(x=>{ delete x.dataset.armed; x.textContent='🗑 Delete'; x.classList.remove('danger'); });
+      b.dataset.armed=1; b.classList.add('danger'); b.textContent=`Tap again to delete ${em} for good`;
+      setTimeout(()=>{ if(b.isConnected && b.dataset.armed && !b.disabled){ delete b.dataset.armed; b.classList.remove('danger'); b.textContent='🗑 Delete'; } },5000); return; }
+    b.disabled=true; b.textContent='Deleting…';
+    try{ await Cloud.deleteMember(id); row.remove(); toast(`Deleted ${em} — their account, progress and badges are gone.`); setTimeout(showCloudAdmin,900); }
+    catch(e){ b.disabled=false; delete b.dataset.armed; b.classList.remove('danger'); b.textContent='🗑 Delete'; toast(e.message, true); } }; });
   // pending rows
   P.querySelectorAll('.pr').forEach(r=>{ const uid=r.dataset.u, u=pend.find(x=>x.id===uid), sel=r.querySelector('.pr-org'), up=r.querySelector('.pr-up');
     const paint=()=>{ const o=D.orgById[sel.value]; r.querySelector('.pr-logo').innerHTML = sel.value ? logoBox(o||{name:u.org}, 'sm') : '';
@@ -3827,7 +3840,7 @@ function showNewPassword(){
 }
 /* ---------- boot ---------- */
 /* ---------- Auto-update: the plain link always ends up on the newest version ---------- */
-const APP_BUILD = '20261224-014726';
+const APP_BUILD = '20261224-015732';
 const bootAt = Date.now();
 let updateShown = false;
 async function checkForUpdate(){
