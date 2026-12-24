@@ -1157,6 +1157,7 @@ body.slides-on .edu-note{max-width:920px}
 .list li.carried b{color:var(--ok)}
 .al-row{display:flex;gap:12px;align-items:flex-start;padding:10px 0;cursor:pointer}.al-row input{width:20px;height:20px;margin-top:2px;accent-color:#761aac;flex:none}.al-row span{display:flex;flex-direction:column;gap:2px}.al-row small{color:#666}.al-to{margin-top:6px}
 .link.m-del{color:#b4232c;display:block;margin-top:6px}.link.m-del.danger{font-weight:800;background:#fde4e6;border-radius:6px;padding:2px 6px}
+.beta-note{display:flex;gap:12px;align-items:center;background:#f3eefa;border:2px solid #d9c6ef;border-radius:14px;padding:10px 14px;margin:4px 0 14px;font-size:14.5px;line-height:1.45}.beta-note svg{flex:none}
 .pv-org{margin:10px 0 0;font-size:14px}
 .pv-code{text-transform:uppercase;letter-spacing:.14em;font-weight:800}
 .pv-next{margin-top:10px}
@@ -1869,11 +1870,10 @@ async function showPreviewHome(){
       <div class="pv-badge">${badgeSVG('beta',170)}</div>
       <p class="sub">You finished the sneak preview${pv.score!=null?` — <b>${pv.score} of ${pv.total||5} questions correct</b> on your ${pv.plays>1?'latest':'first'} try`:''}${pv.challenges&&Object.keys(pv.challenges).length?`, with ${Object.values(pv.challenges).map(g=>`${GAME_NAMES[g.name]} ${g.score}%`).join(' and ')}`:''}. Your Beta Tester badge is saved to your account.</p>
       ${full?'<p class="sub">Your account has full access — carry on with the complete quest.</p>':'<div class="fb pv-next"><strong>What happens next</strong>The full game opens soon. An administrator will approve your account at launch, and your badge will be waiting for you.</div>'}
-      <div class="actions">${full?'<button class="btn coral" id="pvFull">Go to the full game →</button>':''}<button class="btn ghost" id="pvAgain">Play the preview again</button><button class="btn ghost" id="pvBadges">🎖️ My badges</button>${u.quick?'<button class="btn ghost" id="pvPw">🔒 Set a password (optional)</button>':''}<button class="btn ghost" id="pvOut">Sign out</button></div><div id="pvOutMsg"></div>`);
+      <div class="actions">${full?'<button class="btn coral" id="pvFull">Go to the full game →</button>':''}<button class="btn ghost" id="pvAgain">Play the preview again</button><button class="btn ghost" id="pvBadges">🎖️ My badges</button><button class="btn ghost" id="pvOut">Sign out</button></div><div id="pvOutMsg"></div>`);
     const f=document.getElementById('pvFull'); if(f) f.onclick=()=>{ history.replaceState(null,'',location.pathname+location.search); showMap(); };
     document.getElementById('pvAgain').onclick=startSampler; document.getElementById('pvBadges').onclick=showBadges;
     bindPreviewSignOut();
-    const sp=document.getElementById('pvPw'); if(sp) sp.onclick=()=>showClaim(false);
     setTimeout(()=>showBadgePopups(),500); return;
   }
   let info={open:true}; try{ info=await Cloud.previewInfo(); }catch(e){}
@@ -1892,6 +1892,33 @@ async function showPreviewHome(){
     if(u.status!=='preview'){ const c=needCode ? document.getElementById('pvCode').value.trim() : linkCode; if(!c) return document.getElementById('pvErr').innerHTML='<div class="fb no">Please enter the event code shown at the booth.</div>';
       b.disabled=true; try{ await Cloud.joinPreview(c); }catch(e){ b.disabled=false; return document.getElementById('pvErr').innerHTML=`<div class="fb no">${esc(e.message)}</div>`; } }
     startSampler(); };
+}
+function showBetaSignIn(prefill=''){
+  $app.innerHTML = previewShell(`<span class="tag">Beta testers</span>
+    <h2>Welcome back, Beta Tester</h2>
+    <p class="sub">Enter the <b>same email and organisation</b> you used at the sneak preview. Your account, badge and challenge results are waiting.</p>
+    <form id="bf" novalidate>
+      <label class="f" for="bEmail">Email</label><input class="f" id="bEmail" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="name@example.com" value="${esc(prefill)}">
+      <label class="f" for="bOrg">Organisation</label><input class="f" id="bOrg" autocomplete="organization" placeholder="As you typed it at the sneak preview">
+      <div id="bErr"></div>
+      <div class="actions"><button class="btn ghost" type="button" id="bBack">Back</button><button class="btn big-btn coral" type="submit" id="bGo">Continue <span class="arr">→</span></button></div>
+      <p class="auth-alt">Already set a password? <button class="link" type="button" id="bPw">Sign in with your password</button></p>
+    </form>`,'happy');
+  const $=id=>document.getElementById(id), err=t=>{ $('bErr').innerHTML=`<div class="fb no">${t}</div>`; };
+  (prefill?$('bOrg'):$('bEmail')).focus();
+  $('bBack').onclick=()=>showAuth('signin'); $('bPw').onclick=()=>showAuth('signin');
+  $('bf').onsubmit=async e=>{ e.preventDefault();
+    const email=$('bEmail').value.trim(), org=$('bOrg').value.trim();
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return err('Please enter a valid email address.');
+    if(!org) return err('Please enter your organisation.');
+    $('bGo').disabled=true;
+    try{ await Cloud.quickPreview({email, org, code:''}); }
+    catch(x){ $('bGo').disabled=false;
+      if(x.code==='HAS_PASSWORD') return err('This email already has a password. <button class="link" type="button" onclick="showAuth(\'signin\')">Sign in with your password</button>');
+      if(x.code==='NEED_CODE') return err('We couldn’t find a sneak-preview account for this email. Check the spelling, or <button class="link" type="button" onclick="showAuth(\'register\')">register</button> if you didn’t join the preview.');
+      return err(esc(x.message)); }
+    state=Store.load(); refreshPartnerLogo();
+    (Cloud.user||{}).status==='preview' ? showPreviewHome() : showMap(); };
 }
 function bindPreviewSignOut(){
   const b=document.getElementById('pvOut'); if(!b) return;
@@ -3067,6 +3094,9 @@ function showAuth(mode='signin'){
     <div class="auth-tabs" role="tablist"><button role="tab" aria-selected="${!reg}" class="${reg?'':'on'}" id="tSign">Sign in</button><button role="tab" aria-selected="${reg}" class="${reg?'on':''}" id="tReg">Register</button></div>
     <h2>${reg?'Create your hero account':'Welcome back, hero'}</h2>
     <p class="sub">${reg?'Your name and organisation appear on your DBS Hero Certificate.':'Sign in with your email to continue your quest.'}</p>
+    ${Cloud.on?`<div class="beta-note">${badgeSVG('beta',56)}<div>${reg
+      ?'<b>Played the sneak preview?</b> Don’t register again — your account and Beta Tester badge are waiting.'
+      :'<b>Joined the sneak preview?</b> You don’t have a password yet.'}<br><button class="link" type="button" id="toBeta">Sign in with your email and organisation →</button></div></div>`:''}
     <form id="af" novalidate>
       ${reg?`<label class="f" for="aName">Name</label><input class="f" id="aName" required autocomplete="name" placeholder="e.g. Tan Mei Ling">
       <label class="f" for="aOrg">Organisation</label>${Cloud.on?`<select class="f" id="aOrgSel"><option value="">Loading organisations…</option></select>
@@ -3086,6 +3116,8 @@ function showAuth(mode='signin'){
       .catch(()=>{ osel.innerHTML='<option value="__other">Type your organisation below</option>'; $('aOrg').hidden=false; });
     osel.onchange=()=>{ $('aOrg').hidden = osel.value!=='__other'; if(osel.value==='__other') $('aOrg').focus(); }; }
   $('tSign').onclick=()=>showAuth('signin'); $('tReg').onclick=()=>showAuth('register');
+  const tb=$('toBeta'); if(tb) tb.onclick=()=>showBetaSignIn($('aEmail').value.trim());
+  const betaHint = ()=>Cloud.on?'<br><small>Joined the sneak preview? <button class="link" type="button" onclick="showBetaSignIn(document.getElementById(\'aEmail\').value.trim())">Sign in with your email and organisation</button> instead.</small>':'';
   const ts=$('toSign'); if(ts) ts.onclick=()=>showAuth('signin'); const tr=$('toReg'); if(tr) tr.onclick=()=>showAuth('register');
   const fg=$('forgot'); if(fg) fg.onclick=async()=>{ if(!Cloud.on) return err('Passwords can’t be recovered in this version. Ask your administrator to remove your account on this device, then register again.');
     const em=$('aEmail').value.trim(); if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return err('Enter your Email ID above first, then tap “Forgot password?”.');
@@ -3102,12 +3134,13 @@ function showAuth(mode='signin'){
       $('aGo').disabled=true;
       try{ await Accounts.register({name,org,org_id,email,password:pw}); }catch(x){ $('aGo').disabled=false;
         if(x.message==='CHECK_EMAIL'){ $('aErr').innerHTML='<div class="fb ok"><strong>Almost there!</strong>We’ve sent a confirmation link to '+esc(email)+'. Open it, then come back and sign in.</div>'; return; }
+        if(/already (registered|exists)|already been registered/i.test(x.message)) return err('This email already has a DBS Quest account.'+betaHint().replace('<br>',' '));
         return err(x.message); }
       state=Store.load(); return showBaseline();
     } else {
       if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return err('Please enter a valid email address.'); if(!pw) return err('Please enter your password.');
       $('aGo').disabled=true;
-      try{ await Accounts.signIn(email,pw); }catch(x){ $('aGo').disabled=false; return err(x.message); }
+      try{ await Accounts.signIn(email,pw); }catch(x){ $('aGo').disabled=false; return err(esc(x.message)+betaHint()); }
     }
     state=Store.load(); refreshPartnerLogo();
     if(window._afterAuth==='admin'){ window._afterAuth=null; return Admin.on ? showAdmin() : showAdminLogin(); }
@@ -3840,7 +3873,7 @@ function showNewPassword(){
 }
 /* ---------- boot ---------- */
 /* ---------- Auto-update: the plain link always ends up on the newest version ---------- */
-const APP_BUILD = '20261224-015732';
+const APP_BUILD = '20261224-021354';
 const bootAt = Date.now();
 let updateShown = false;
 async function checkForUpdate(){
