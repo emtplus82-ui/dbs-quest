@@ -1836,7 +1836,7 @@ async function showPreviewWelcome(){
   const code = previewCodeFromLink();
   $app.innerHTML = previewShell(`<span class="tag">Conference sneak preview</span>
     <h2>${info.open?'Be one of the first to play DBS Quest':'Welcome back to the sneak preview'}</h2>
-    <p class="sub">${info.open?'Try one step from each level — 3 quick questions plus the <b>Kit Check</b> and <b>Spot Check</b> challenges — and earn the <b>Beta Tester</b> badge.':'New sign-ups have closed. If you joined at the booth, enter the same email and organisation to see your Beta Tester badge.'}</p>
+    <p class="sub">${info.open?'Answer 7 quick steps — a question from each level plus the <b>Kit Check</b> and <b>Spot Check</b> challenges — and earn the <b>Beta Tester</b> badge.':'New sign-ups have closed. If you joined at the booth, enter the same email and organisation to see your Beta Tester badge.'}</p>
     ${info.open?`<div class="pv-badge">${badgeSVG('beta',120)}</div>`:''}
     <form id="pf" novalidate>
       <label class="f" for="pEmail">Email</label><input class="f" id="pEmail" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="name@example.com">
@@ -1882,8 +1882,8 @@ async function showPreviewHome(){
     bindPreviewSignOut(); return; }
   const linkCode = previewCodeFromLink(), needCode = u.status!=='preview' && !linkCode;
   $app.innerHTML = previewShell(`<span class="tag">Sneak preview</span><h2>Welcome${u.named===false?'':', '+esc(u.name||state.player.name||'hero')}!</h2>
-    <p class="sub">Five steps, one from each level of DBS Quest. Finish all five to earn your Beta Tester badge.</p>
-    <ul class="list"><li><b>3 questions</b>From Levels 1, 3 and 4, with instant feedback after each answer.</li><li><b>Challenge: Kit Check</b> (Level 2) ${GAME_BLURB.kit}</li><li><b>Challenge: Spot Check</b> (Level 5) Accept or reject sample cards, then name the defect.</li><li><b>No lives to lose</b>Just do your best — and your two challenge results carry over to the full game.</li><li><b>Earn the Beta Tester badge</b>It stays on your account when the full game launches.</li></ul>
+    <p class="sub">Seven quick steps from across DBS Quest. Finish all seven to earn your Beta Tester badge.</p>
+    <ul class="list"><li><b>5 questions</b>One from each level, with instant feedback after each answer.</li><li><b>Challenge: Kit Check</b> (Level 2) ${GAME_BLURB.kit}</li><li><b>Challenge: Spot Check</b> (Level 5) Accept or reject sample cards, then name the defect.</li><li><b>No lives to lose</b>Just do your best — and your two challenge results carry over to the full game.</li><li><b>Earn the Beta Tester badge</b>It stays on your account when the full game launches.</li></ul>
     ${needCode?`<label class="f" for="pvCode">Event code</label><input class="f pv-code" id="pvCode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Shown at the booth">`:''}
     <div id="pvErr"></div>
     <div class="actions"><button class="btn big-btn coral" id="pvGo">Start the preview <span class="arr">→</span></button><button class="btn ghost" id="pvOut">Sign out</button></div><div id="pvOutMsg"></div>`,'happy');
@@ -1954,7 +1954,7 @@ function showClaim(required=true){
 function startSampler(){
   const pick = arr => arr[Math.floor(Math.random()*arr.length)];
   const q = id => pick(LEVELS.find(l=>l.id===id).steps.filter(s=>typeof s==='string' && MCQ[s]));
-  const qs = [q(1), {game:'kit'}, q(3), q(4), {game:'sorter'}];   // one step from each level
+  const qs = [q(1), q(2), {game:'kit'}, q(3), q(4), q(5), {game:'sorter'}];   // 5 questions (one per level) + 2 challenges
   run = {lvl:{id:0, title:'Sneak preview', blurb:'', steps:qs}, i:0, answers:[], game:null, games:{}, started:Date.now(), preview:false, sampler:true, gameOnly:false, lives:LIVES, livesLost:[]};
   nextStep();
 }
@@ -1967,7 +1967,7 @@ function finishSampler(){
   Store.save(state); awardBadges(); run=null;
   $app.innerHTML = header() + `<div class="card result-card" style="text-align:center">${mascot('party',96)}<span class="tag">Sneak preview complete</span>
     <div class="big" style="color:var(--ok)">${right}/${total}</div><p class="sub">questions correct${chLine?` · ${chLine}`:''}</p>
-    <div class="banner ok">🎉 You finished all 5 steps — the Beta Tester badge is yours! Your Kit Check and Spot Check results will carry over to the full game, so you won’t need to repeat them.</div>
+    <div class="banner ok">🎉 You finished all 7 steps — the Beta Tester badge is yours! Your Kit Check and Spot Check results will carry over to the full game, so you won’t need to repeat them.</div>
     <div class="actions" style="justify-content:center;margin-top:22px"><button class="btn ghost" id="revAll">📋 Review my answers</button><button class="btn coral" id="pvCont">Continue →</button></div></div>`;
   document.getElementById('revAll').onclick=()=>openReview('Sneak preview · this attempt', answers);
   document.getElementById('pvCont').onclick=showPreviewHome;
@@ -1977,7 +1977,7 @@ function finishSampler(){
 function adminPreviewSection(D){
   const pv = D.profiles.filter(u=>u.status==='preview' && !u.is_admin);
   return `<section class="card asec" id="a-prev"><h2>Conference sneak preview</h2>
-    <p class="sub">Visitors scan the QR code at the booth, enter just their <b>email and organisation</b>, play 5 steps and earn the Beta Tester badge. To come back they enter the same email and organisation. They can’t open the full game until you approve them. Preview players are placed in the <b>Revvity Demo</b> organisation; “Works at” is the organisation they typed, so you can move them to it in <i>All members</i> below.</p>
+    <p class="sub">Visitors scan the QR code at the booth, enter just their <b>email and organisation</b>, play 7 steps (5 questions + 2 challenges) and earn the Beta Tester badge. To come back they enter the same email and organisation. They can’t open the full game until you approve them. Preview players are placed in the <b>Revvity Demo</b> organisation; “Works at” is the organisation they typed, so you can move them to it in <i>All members</i> below.</p>
     <div class="pvs" id="pvs"><p class="sub">Loading settings…</p></div>
     <h3 class="pvs-h">Preview players <span class="pend-badge">${pv.length}</span></h3>
     ${!pv.length?'<p class="sub">No one has joined the preview yet.</p>':`<div class="tblwrap"><table class="rt"><thead><tr><th>Player</th><th>Works at</th><th>Group</th><th>Joined</th><th>Preview</th><th></th></tr></thead><tbody>
@@ -3873,7 +3873,7 @@ function showNewPassword(){
 }
 /* ---------- boot ---------- */
 /* ---------- Auto-update: the plain link always ends up on the newest version ---------- */
-const APP_BUILD = '20261224-022705';
+const APP_BUILD = '20261224-024025';
 const bootAt = Date.now();
 let updateShown = false;
 async function checkForUpdate(){
